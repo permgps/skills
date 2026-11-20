@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cleanCell, parseTables } from '../validate/spec-integrity.ts';
-import { DISPATCH_PREFIX, PROBE_KEY, ROLE_OF_KEY, parseDispatchLabel, roleOf } from './roles.ts';
+import { DISPATCH_PREFIX, PROBE_KEY, ROLE_OF_KEY, WRITER_KEYS, parseDispatchLabel, roleOf } from './roles.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PROMPTS = path.join(ROOT, 'skills/maestro/prompts');
@@ -15,9 +15,9 @@ const SKILL = path.join(ROOT, 'skills/maestro/SKILL.md');
 const shippedKeys = async (): Promise<string[]> =>
   (await readdir(PROMPTS)).filter(name => name.endsWith('.md')).map(name => name.slice(0, -'.md'.length));
 
-/** The keys a role map must hold: every shipped brief, and the probe. */
+/** The keys a role map must hold: every shipped brief, the probe, and the writers. */
 const missingKeys = (map: Readonly<Record<string, unknown>>, keys: readonly string[]): string[] =>
-  [...keys, PROBE_KEY].filter(key => !Object.hasOwn(map, key));
+  [...keys, PROBE_KEY, ...WRITER_KEYS].filter(key => !Object.hasOwn(map, key));
 
 test('every brief the bundle ships, and the probe, has a role', async () => {
   assert.deepEqual(missingKeys(ROLE_OF_KEY, await shippedKeys()), []);
@@ -30,7 +30,7 @@ test('a role map missing one shipped brief is caught', async () => {
 });
 
 test('the role map names no brief the bundle does not ship', async () => {
-  const keys = new Set([...await shippedKeys(), PROBE_KEY]);
+  const keys = new Set([...await shippedKeys(), PROBE_KEY, ...WRITER_KEYS]);
   assert.deepEqual(Object.keys(ROLE_OF_KEY).filter(key => !keys.has(key)), []);
 });
 
@@ -51,6 +51,7 @@ test('SKILL.md and the dials specification state the label the measurement reads
     const body = await readFile(file, 'utf8');
     assert.ok(body.includes(`\`${DISPATCH_PREFIX}<brief>\``), `${file} does not name the label shape`);
     assert.ok(body.includes(`\`${DISPATCH_PREFIX}${PROBE_KEY}\``), `${file} does not name the probe label`);
+    for (const key of WRITER_KEYS) assert.ok(body.includes(`\`${DISPATCH_PREFIX}${key}\``), `${file} does not name the ${key} label`);
   }
 });
 
@@ -113,5 +114,14 @@ test('a 200 KB adversarial description is read in linear time', () => {
     const started = performance.now();
     parseDispatchLabel(input);
     assert.ok(performance.now() - started < 200, `took too long on a ${input.length}-character input`);
+  }
+});
+
+test('a writer label is a producer, has no brief file, and is not mistaken for a shipped brief', async () => {
+  const briefs = await shippedKeys();
+  for (const key of WRITER_KEYS) {
+    assert.equal(briefs.includes(key), false, `${key} has no brief file`);
+    assert.deepEqual(parseDispatchLabel(`maestro:${key}`), { roleKey: key, taskId: null });
+    assert.equal(roleOf(key, 0), 'producer');
   }
 });

@@ -553,6 +553,7 @@ alone — you see «R03 — оплата картой», not «R03».
 | The state changed underneath | another write landed since the last read | all | re-read and continue from what is on disk |
 | A gate fails a third time | the same finding fails one gate three times | all | the run stops and reports what cannot be satisfied |
 | A gate's round budget is spent | G1, G2 or G3 has failed 60 rounds, each finding something new | all | another 60 rounds; the next phase now, with the open findings named in the отчёт; or stop |
+| The plan gate stops converging | from round 5, G3's open findings are more than half of what they were four rounds earlier | all, `full` included | continue (asked again four rounds later if it still has not halved); the build now, with G3 left failed and its open findings named in the отчёт; or stop |
 
 While the run waits on any of these, the dashboard says it is waiting for your
 reply rather than counting silence. A stop that asks nothing — a gate failing a
@@ -1185,7 +1186,7 @@ development dependencies are `typescript` and `@types/node`.
 | `npm run test` | every `*.test.ts`, including the copied-runtime integration tests and the README reference check |
 | `npm run link` / `npm run unlink` | link the checkout into the local agent directories |
 | `npm run metrics` | measure a finished run: `npm run metrics -- [<dir>] [--json]`, default `.maestro`; reads only `state.js`; counts таски, restarts and repairs per model tier; exit `0` measured, `2` unreadable |
-| `npm run metrics:cost` | measure what a run cost from the host's own log: `npm run metrics:cost -- <project> [--run <state>] [--log-dir <dir>] [--json] [--out <file>]`; reads Claude Code transcripts, `state.js` and git; prints each role's share, orchestrator calls per landed таск, executor peak context and changed lines beside the plan's estimate, and whether each review blocked; units are price ratios, not money; exit `0` measured, `2` unreadable or unsupported host |
+| `npm run metrics:cost` | measure what a run cost from the host's own log: `npm run metrics:cost -- <project> [--run <state>] [--log-dir <dir>] [--json] [--out <file>]`; reads Claude Code transcripts, `state.js` and git; prints each role's share, orchestrator calls per landed таск, each spec or plan writer's calls and peak context, executor peak context and changed lines beside the plan's estimate, and whether each review blocked; units are price ratios, not money; exit `0` measured, `2` unreadable or unsupported host |
 | `npm run parity:browser` | the real-Chrome pointer suite; exit `2` when no browser is available |
 | `npm run parity:workflow` | an isolated Codex CLI evaluation |
 | `npm run parity:workflow:prepare` | prepare that evaluation without running it |

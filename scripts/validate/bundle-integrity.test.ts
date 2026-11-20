@@ -1840,6 +1840,12 @@ for (const anchor of WRITER_ANCHORS) {
   });
 }
 
+test('the README states the same stall rule as the helper', async () => {
+  const body = (await readFile(fileURLToPath(new URL('../../README.md', import.meta.url)), 'utf8')).replace(/\s+/g, ' ');
+  const phrase = `from round ${STALL_FROM_ROUND}, G3's open findings are more than ${STALL_RATIO_WORD} of what they were ${STALL_WINDOW_WORD} rounds earlier`;
+  assert.ok(body.includes(phrase), `README.md does not state "${phrase}"`);
+});
+
 test('the specification states the same stall rule as the helper', async () => {
   const body = (await readFile(fileURLToPath(new URL('../../docs/spec/gates.md', import.meta.url)), 'utf8')).replace(/\s+/g, ' ');
   for (const phrase of [`from round ${STALL_FROM_ROUND}`, `the round ${STALL_WINDOW_WORD} recorded rounds earlier`, `More than ${STALL_RATIO_WORD} is \`stalled\``]) {

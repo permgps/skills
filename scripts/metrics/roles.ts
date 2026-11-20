@@ -24,9 +24,17 @@ export const DISPATCH_PREFIX = 'maestro:';
 /** The one dispatch with no brief: preflight's model probe. */
 export const PROBE_KEY = 'probe';
 
+/**
+ * Labels with no brief file: a subagent the orchestrator hands the writing of
+ * the spec or the plan to, one per gate round. Before they had a role, one plan
+ * writer kept through twenty-four rounds — 729 calls, a 964 thousand token
+ * context, a fifth of the run — was reported as unattributed.
+ */
+export const WRITER_KEYS = ['spec-producer', 'plan-producer'] as const;
+
 /** The roles a measurement reports, in the order it prints them. */
 export const ROLES = [
-  'orchestrator', 'executor', 'reviewer', 'standards reader', 'gate readers', 'repair', 'acceptance', 'other',
+  'orchestrator', 'producer', 'executor', 'reviewer', 'standards reader', 'gate readers', 'repair', 'acceptance', 'other',
 ] as const;
 export type Role = typeof ROLES[number];
 
@@ -52,6 +60,8 @@ export const ROLE_OF_KEY: Readonly<Record<string, DispatchedRole>> = {
   'technical-researcher': 'other',
   'openspec-writer': 'other',
   [PROBE_KEY]: 'other',
+  'spec-producer': 'producer',
+  'plan-producer': 'producer',
 };
 
 export type UnattributedReason = 'no prefix' | 'unknown role key' | 'no description' | 'inline sidechain';

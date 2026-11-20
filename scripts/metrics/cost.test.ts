@@ -308,6 +308,22 @@ test('a label naming a таск the state does not hold is unmatched, and its re
   assert.deepEqual(m.reviews.map(review => [review.taskId, review.blocked]), [['unmatched', 'not recorded']]);
 });
 
+test('a plan writer is attributed to producer with its peak context, not left unattributed', async () => {
+  const transcripts = await transcriptsOf(async logDir => {
+    await writeSession(logDir, 'run', [assistantLine({ id: 'msg_o', at: at(1), usage: { input: 10, output: 10 } })]);
+    await writeSubagent(logDir, 'run', 'a-plan', [
+      assistantLine({ id: 'msg_p1', at: at(2), sidechain: true, agentId: 'a-plan', usage: { input: 10, read: 40_000, output: 10 } }),
+      assistantLine({ id: 'msg_p2', at: at(3), sidechain: true, agentId: 'a-plan', usage: { input: 10, read: 90_000, output: 10 } }),
+    ], 'maestro:plan-producer');
+  });
+  const m = measureCost(runState([]), transcripts, NO_GIT);
+  assert.deepEqual(m.unattributed, []);
+  assert.equal(role(m, 'producer').contexts, 1);
+  assert.deepEqual(m.producers.map(entry => [entry.agentId, entry.roleKey, entry.calls]), [['a-plan', 'plan-producer', 2]]);
+  assert.ok(m.producers[0]!.peakContext >= 90_000);
+  assert.match(render(m), /producers \(transcripts; a writer should live for one gate round\)\n\s+plan-producer\s+2 calls, peak context \d+/);
+});
+
 test('a label naming no shipped brief is unattributed with that reason', async () => {
   const m = measureCost(runState([]), await reviewerOnly('maestro:auditor 01'), NO_GIT);
   assert.deepEqual(m.unattributed.map(entry => entry.reason), ['unknown role key']);

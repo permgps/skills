@@ -661,7 +661,10 @@ own log: Claude Code's transcripts under
 (or `$CLAUDE_CONFIG_DIR`, or `--log-dir`), joined with the run's `state.js` and
 with git. Beside each executor's changed lines it prints the plan's estimate
 for that таск (`tasks[].estimatedLines`), and one line compares the two over
-the run. It prints aggregates only and writes nothing except to `--out`. Claude
+the run. A spec or plan writer (`maestro:spec-producer`, `maestro:plan-producer`)
+is its own role, `producer`, with its calls and peak context listed: a writer
+is meant to live for one gate round, so one with hundreds of calls and a
+context near a million tokens was kept across rounds. It prints aggregates only and writes nothing except to `--out`. Claude
 Code deletes transcripts after `cleanupPeriodDays`, 30 days by default, so
 measure a run within that. Other hosts answer `not supported`. It is not part of
 `npm run check` either; its tests are.

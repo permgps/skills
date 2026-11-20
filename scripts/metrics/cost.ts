@@ -96,6 +96,16 @@ export interface ExecutorCost {
   unreadableCommits: number;
 }
 
+/** One writer context: a spec or plan producer, which should live for one gate round. */
+export interface ProducerCost {
+  agentId: string;
+  /** `spec-producer` or `plan-producer`. */
+  roleKey: string;
+  calls: number;
+  units: number;
+  peakContext: number;
+}
+
 /**
  * The plan's volume estimate against what git says the таски changed, each таск
  * counted once however many executor and repair contexts it had. Only таски
@@ -160,6 +170,7 @@ export interface CostMeasurement {
   roles: RoleCost[];
   models: Array<{ model: string; calls: number; units: number }>;
   orchestrator: { calls: number; units: number; landedTasks: number; callsPerLandedTask: number | null };
+  producers: ProducerCost[];
   executors: ExecutorCost[];
   reviews: ReviewCost[];
   unattributed: UnattributedCost[];
@@ -346,6 +357,17 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
       };
     });
 
+  const producers: ProducerCost[] = attributed
+    .filter(entry => entry.role === 'producer')
+    .map(entry => ({
+      agentId: entry.context.agentId ?? entry.context.sessionId,
+      roleKey: entry.roleKey ?? 'producer',
+      calls: entry.calls.length,
+      units: unitsSum(entry.calls),
+      peakContext: Math.max(...entry.calls.map(call => call.contextTokens)),
+    }));
+  for (const producer of producers) log.debug('producers', 'writer context attributed', { ...producer });
+
   const reviews: ReviewCost[] = attributed
     .filter(entry => entry.roleKey === 'reviewer')
     .map(entry => ({
@@ -413,6 +435,7 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
       landedTasks,
       callsPerLandedTask: landedTasks > 0 ? orchestratorCalls.calls / landedTasks : null,
     },
+    producers,
     executors,
     reviews,
     unattributed,
@@ -502,6 +525,12 @@ export function render(m: CostMeasurement): string {
   row('  calls', `${m.orchestrator.calls} (${integer(m.orchestrator.units)} units)`);
   row('  per landed таск', m.orchestrator.callsPerLandedTask === null
     ? '— (no таск landed)' : `${m.orchestrator.callsPerLandedTask.toFixed(1)} (${m.orchestrator.landedTasks} landed)`);
+
+  lines.push('', '  producers (transcripts; a writer should live for one gate round)');
+  if (m.producers.length === 0) lines.push('    none attributed');
+  for (const entry of m.producers) {
+    lines.push(`    ${entry.roleKey.padEnd(15)}${entry.calls} calls, peak context ${entry.peakContext}, ${integer(entry.units)} units`);
+  }
 
   lines.push('', '  executors (transcripts; changed lines from git)');
   if (m.executors.length === 0) lines.push('    none attributed');

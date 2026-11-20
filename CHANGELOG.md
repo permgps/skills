@@ -14,6 +14,25 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **The plan gate stops when its findings stop halving, and a round costs
+  less.** A прогон ran G3 for twenty-four rounds overnight. Its findings fell
+  147, 102, 66, 66, 57, 40, 46 and then crept down to seven, every one new, so
+  only the sixty-round budget could have stopped it. `sync.mts --plan-trend`
+  now counts each round's findings from the saved returns. From round 5, a
+  round with more than half the findings of four rounds earlier stops the
+  прогон on the round budget's question, in every mode: continue, build with G3
+  failed, or stop. It would have asked at round 7. That прогон's plan phase
+  also had three costs, now cut:
+  - One writer subagent was kept for all rounds and grew to 964 thousand
+    tokens. A writer now lives for one round.
+  - Task files were nine tenths copied facts, 166–265 KB each.
+    `--plan-units` now refuses a rendered task file over 100 000 bytes and
+    names its largest facts.
+  - The consistency reader was handed 3.3 MB. It now gets the task files
+    without their facts (`--plan-bare`) and `shared.md` once.
+
+  `metrics:cost` attributes writers to a `producer` role instead of leaving
+  them unattributed. No contract bump.
 - **Version control is offered before the first question.** A прогон in a
   project without git used to say so in one sentence nobody was made to read,
   then ran every wave one таск wide. The dials phase now checks git first,
