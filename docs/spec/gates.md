@@ -188,7 +188,7 @@ and becomes a second opinion on work it has already seen.
   — one finding failing a third time still stops the run long before sixty.
 - G3 also stops when its findings stop halving. The helper counts each saved
   round's open findings from the reader returns in `plan-reads/` — unit
-  `finding` verdicts plus distinct `CD-N` ids — and from round 5 compares the
+  `finding` verdicts plus the distinct `CD-N` ids of each consistency return — and from round 5 compares the
   last round with the round four recorded rounds earlier. More than half is
   `stalled`, and the run stops on the round budget's question, in every mode:
   continue, which restarts the comparison so it can fire again four rounds

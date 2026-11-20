@@ -240,7 +240,7 @@ test('the Seams table yields each seam with the таски its producer and cons
 // --- the round trend --------------------------------------------------------
 
 /** The counts `--plan-trend` read from the leadsfactory прогон's returns, round 1 to 24. */
-const LEADSFACTORY = [147, 102, 66, 66, 57, 40, 46, 43, 38, 42, 40, 25, 22, 25, 13, 11, 12, 9, 8, 9, 10, 9, 10, 7];
+const LEADSFACTORY = [147, 102, 66, 66, 57, 40, 46, 43, 38, 42, 40, 25, 22, 25, 13, 12, 12, 9, 8, 9, 10, 9, 10, 7];
 
 /** One task reader's return with `findings` unit findings and one ok, and a consistency return with `defects` CD ids. */
 function roundFiles(round: number, findings: number, defects = 0, readers = 2): RoundReturn[] {
@@ -258,12 +258,20 @@ function roundFiles(round: number, findings: number, defects = 0, readers = 2): 
 const series = (counts: readonly number[]): RoundCount[] =>
   countRounds(counts.flatMap((findings, at) => roundFiles(at + 1, findings)));
 
-test('a round counts unit findings across every reader plus distinct CD ids of its consistency return', () => {
+test('a round counts unit findings across every reader plus distinct CD ids of each consistency return', () => {
   const files = roundFiles(3, 5, 2);
-  // The same defect named twice, once in a re-send, is one defect.
+  // A re-send goes to a fresh reader that numbers from CD-1 again, so its
+  // CD-2 is its own defect; named twice within that one return, it is one.
   files.push({ name: 'r3-consistency-2.md', text: 'seam `GET /x`: finding — CD-2\n  CD-2 — again.' });
   files.push({ name: 'r3-01-2.md', text: 'U7: finding — an undefined term\nU8: ok' });
-  assert.deepEqual(countRound(3, files), { round: 3, findings: 5 + 1 + 2, files: 5 });
+  assert.deepEqual(countRound(3, files), { round: 3, findings: 5 + 2 + 1 + 1, files: 5 });
+});
+
+test('a re-sent consistency reader numbering from CD-1 again adds its defects, as in the recorded round 16', () => {
+  const first = { name: 'r16-consistency.md', text: 'T06: finding — CD-1 (producer side)\nT12: finding — CD-1 the counter\nseam dataset: finding — CD-1' };
+  const resend = { name: 'r16-consistency-2.md', text: 'T13: finding — CD-1\nCD-1 Tasks 10 and 13 disagree on the toasts.' };
+  assert.equal(countRound(16, [first]).findings, 1);
+  assert.equal(countRound(16, [first, resend]).findings, 2, 'two returns, two defects, though both are CD-1');
 });
 
 test('a second finding under the same unit verdict, and a T or seam finding line, are not counted twice', () => {

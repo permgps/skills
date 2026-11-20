@@ -437,6 +437,32 @@ test('a round with a return that carries no verdict is unknown, and a trend.json
   } finally { await target.dispose(); }
 });
 
+test('a trend.json that is not JSON, or is JSON null, is ignored with a WARN rather than silently', async () => {
+  const target = await project();
+  try {
+    for (const [at, findings] of [20, 18, 17, 16, 15].entries()) await saveRound(target, at + 1, findings);
+    await target.write('plan-reads/trend.json', '{"trendFrom":');
+    const broken = target.run('--plan-trend');
+    assert.equal(broken.code, 0, broken.stderr);
+    assert.equal('trendFrom' in broken, false);
+    assert.equal(broken['verdict'], 'stalled', 'a corrupt restart point restarts nothing');
+    assert.match(broken.stderr, /WARN \[plan-units\.trend\] trend\.json is not JSON; ignored/);
+    await target.write('plan-reads/trend.json', 'null');
+    const empty = target.run('--plan-trend');
+    assert.equal('trendFrom' in empty, false);
+    assert.match(empty.stderr, /WARN \[plan-units\.trend\] trend\.json carries no positive integer trendFrom/);
+  } finally { await target.dispose(); }
+});
+
+test('with no trend.json there is no warning about it', async () => {
+  const target = await project();
+  try {
+    for (const [at, findings] of [20, 18].entries()) await saveRound(target, at + 1, findings);
+    const plain = target.run('--plan-trend');
+    assert.doesNotMatch(plain.stderr, /trend\.json/);
+  } finally { await target.dispose(); }
+});
+
 test('an oversized rendered task file is a violation, and the same run passes once its facts are split', async () => {
   const target = await project();
   try {

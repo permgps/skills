@@ -466,7 +466,8 @@ contradiction is reported on the changed unit. Log INFO `round` with
 
 **The record says whether the gate still converges.** `--plan-units --record`
 carries `trend`: each saved round's open findings, counted from the returns in
-`plan-reads/` (unit `finding` verdicts plus distinct `CD-N` ids), and a
+`plan-reads/` (unit `finding` verdicts plus the distinct `CD-N` ids of each
+consistency return), and a
 `verdict`. Read it after every record; `node .maestro/sync.mts --plan-trend`
 prints the same thing without recording. `stalled` means that from round 5 on
 this round has more than half the open findings of the round four recorded

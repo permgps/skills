@@ -930,8 +930,8 @@ exit codes.
   the returns in the run directory's `plan-reads/`: files named
   `r<round>-<NN>.md` or `r<round>-consistency.md`, each with an optional
   `-<k>` re-send suffix; every other name is ignored. A round's count is its
-  unit `finding` verdict lines plus the distinct `CD-N` ids of its consistency
-  returns. A round is `unknown` when one of its returns carries no verdict line,
+  unit `finding` verdict lines plus, for each consistency return, its distinct
+  `CD-N` ids: a re-send goes to a fresh reader, which numbers from `CD-1` again. A round is `unknown` when one of its returns carries no verdict line,
   or when it has task returns and no consistency return. It reports
   `{ result: "trend", verdict, rounds: [{ round, findings, files, cause? }], round?, findings?, compared?, trendFrom?, budgetReached, cause? }`.
   `verdict` is `none` (no round saved), `unknown` (the last round), `clean`

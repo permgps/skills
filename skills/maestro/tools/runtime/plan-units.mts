@@ -21,8 +21,8 @@
 //
 // `--plan-trend` counts each round's findings from the saved returns in
 // `plan-reads/` and says whether the gate has stopped converging. A later
-// прогон ran G3 for twenty-four rounds overnight: findings fell 147, 99, 66,
-// 63, 56, 39, 46 … and never reached zero, each one new, so the "same finding
+// прогон ran G3 for twenty-four rounds overnight: findings fell 147, 102, 66,
+// 66, 57, 40, 46 … and never reached zero, each one new, so the "same finding
 // a third time" stop never fired and only the sixty-round budget could. The
 // stall verdict is computed here, not judged by the orchestrator, because a
 // rule kept only in prose is a rule a long night forgets.
@@ -79,7 +79,7 @@ export const STALL_FROM_ROUND = 5;
 export const STALL_WINDOW = 4;
 /** A round stalls when its findings exceed this share of the compared round's. */
 export const STALL_RATIO = 0.5;
-/** The gate's round budget, restated here so the trend can name both stops in one question. */
+/** The G1–G3 round budget, so the trend can name both stops in one question; the bundle validator's anchors read it from here. */
 export const ROUND_BUDGET = 60;
 /** A saved return: `r<round>-<NN>.md`, `r<round>-consistency.md`, each with an optional `-<k>` re-send suffix. */
 export const RETURN_FILE = /^r(\d{1,4})-(\d\d|consistency)(?:-(\d{1,3}))?\.md$/;
@@ -365,8 +365,12 @@ export interface Trend {
 
 /**
  * One round's open findings: unit verdicts that read `finding` in the task
- * readers' returns, plus the distinct `CD-N` ids of its consistency returns.
+ * readers' returns, plus the distinct `CD-N` ids of each consistency return.
  * Re-sends (`-2`, `-3`) are summed with the first return, as coverage reads them.
+ * `CD-N` ids are distinct within one return only: a re-send goes to a fresh
+ * reader, which numbers its own defects from `CD-1` again — in one recorded
+ * round, `CD-1` of `-consistency.md` and `CD-1` of `-consistency-2.md` were
+ * two different defects.
  *
  * Blind spot: the count cannot tell whether every requested unit was judged —
  * that is `--plan-coverage`'s question, asked before a round is recorded. It
@@ -378,7 +382,6 @@ export function countRound(round: number, returns: readonly RoundReturn[]): Roun
   let findings = 0;
   let consistency = 0;
   let readers = 0;
-  const defects = new Set<string>();
   for (const { name, text } of returns) {
     const isConsistency = name.match(RETURN_FILE)?.[2] === 'consistency';
     const verdicts = text.split('\n').map(line => line.match(VERDICT_LINE)).filter(match => match !== null);
@@ -387,7 +390,7 @@ export function countRound(round: number, returns: readonly RoundReturn[]): Roun
     }
     if (isConsistency) {
       consistency += 1;
-      for (const match of text.matchAll(DEFECT_ID)) defects.add(match[1]!);
+      findings += new Set([...text.matchAll(DEFECT_ID)].map(match => match[1]!)).size;
       continue;
     }
     readers += 1;
@@ -396,7 +399,7 @@ export function countRound(round: number, returns: readonly RoundReturn[]): Roun
   if (readers > 0 && consistency === 0) {
     return { round, findings: 'unknown', files: returns.length, cause: 'task returns without a consistency return' };
   }
-  return { round, findings: findings + defects.size, files: returns.length };
+  return { round, findings, files: returns.length };
 }
 
 /** Every recorded round's count, in round order, from the file names and texts of `plan-reads/`. */
@@ -451,6 +454,33 @@ class UnreadableReturnsError extends Error {
   }
 }
 
+/**
+ * The round the user last answered "continue" at, or undefined. An absent file
+ * is the ordinary case and says nothing; a file that cannot be read, is not
+ * JSON, or holds no positive integer is ignored with a WARN, so the stall
+ * check runs from the start rather than trusting a corrupt restart point.
+ */
+async function readTrendFrom(file: string): Promise<number | undefined> {
+  let raw: string;
+  try { raw = await readFile(file, 'utf8'); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      log.warn('trend', 'trend.json could not be read; ignored', { path: file, reason: (error as Error).message });
+    }
+    return undefined;
+  }
+  let saved: unknown;
+  try { saved = JSON.parse(raw); }
+  catch (error) {
+    log.warn('trend', 'trend.json is not JSON; ignored', { path: file, reason: (error as Error).message });
+    return undefined;
+  }
+  const value = typeof saved === 'object' && saved !== null ? (saved as { trendFrom?: unknown }).trendFrom : undefined;
+  if (Number.isInteger(value) && (value as number) > 0) return value as number;
+  log.warn('trend', 'trend.json carries no positive integer trendFrom; ignored', { path: file });
+  return undefined;
+}
+
 async function collectTrend(planDir: string): Promise<Trend> {
   const readsDir = path.join(planDir, 'plan-reads');
   let names: string[];
@@ -472,12 +502,7 @@ async function collectTrend(planDir: string): Promise<Trend> {
     try { files.push({ name, text: await readFile(path.join(readsDir, name), 'utf8') }); }
     catch (error) { throw new UnreadableReturnsError(path.join(readsDir, name), (error as Error).message); }
   }
-  let trendFrom: number | undefined;
-  try {
-    const saved = JSON.parse(await readFile(path.join(readsDir, TREND_FILE), 'utf8')) as { trendFrom?: unknown };
-    if (Number.isInteger(saved.trendFrom) && (saved.trendFrom as number) > 0) trendFrom = saved.trendFrom as number;
-    else log.warn('trend', 'trend.json carries no positive integer trendFrom; ignored', { path: path.join(readsDir, TREND_FILE) });
-  } catch { trendFrom = undefined; }
+  const trendFrom = await readTrendFrom(path.join(readsDir, TREND_FILE));
   const rounds = countRounds(files);
   for (const round of rounds) log.debug('trend', 'round counted', { ...round });
   return roundTrend(rounds, trendFrom);

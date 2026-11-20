@@ -24,7 +24,7 @@ import { formatViolation, type Violation } from '../shared/violation.ts';
 // exactly the field the прогон reads to say a newer Maestro is out.
 import { metadataVersion } from '../../skills/maestro/tools/runtime/update-check.mts';
 import { closingSubject } from '../../skills/maestro/tools/runtime/history.mts';
-import { FACTS_START, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW, TASK_FILE_BYTE_CEILING } from '../../skills/maestro/tools/runtime/plan-units.mts';
+import { FACTS_START, ROUND_BUDGET, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW, TASK_FILE_BYTE_CEILING } from '../../skills/maestro/tools/runtime/plan-units.mts';
 import { KNOWN_MEMORY_FILES } from '../memory/markers.ts';
 import { PROGRESS_FILE } from '../memory/progress.ts';
 
@@ -1201,9 +1201,11 @@ export const RESUME_ANCHORS: readonly Anchor[] = [
  * The other stop counts only the same finding failing three times. A прогон
  * whose plan gate found something new in each of sixty rounds never met it and
  * ran twelve hours, because each fix gave a fresh reader new text to question.
- * The budget counts rounds, whatever they found.
+ * The budget counts rounds, whatever they found. The number is the runtime's,
+ * because `--plan-trend` reports `budgetReached` from it: one home, so the
+ * prose anchored here and the helper cannot disagree.
  */
-export const GATE_ROUND_BUDGET = 60;
+export const GATE_ROUND_BUDGET = ROUND_BUDGET;
 
 /** The phrase every gate's own phase file and `SKILL.md` carry for the budget. */
 export const GATE_ROUND_PHRASE = `at most ${GATE_ROUND_BUDGET} rounds`;
