@@ -98,11 +98,15 @@ checking that its commits are still there.
 - **Node.js 22.18+ with native TypeScript stripping**, for Maestro. Preflight
   runs a real `.mts` probe rather than reading a version string, and stops with
   the prerequisite named if the probe fails. Scout needs no runtime.
-- **A git repository, initialised before the session starts.** Maestro works
-  without one and says so, but the final отчёт is checked against what reached
-  version control, and a host decides at session start whether it can raise
-  worktrees — a `git init` afterwards narrows every wave to one таск for the
-  rest of that session.
+- **A git repository, initialised before the session starts.** The final
+  отчёт is checked against what reached version control, and a host decides at
+  session start whether it can raise worktrees — a `git init` afterwards
+  narrows every wave to one таск for the rest of that session. If you forget,
+  Maestro checks first, before any question: it offers a repository with a
+  first commit that leaves environment files, keys and dependency folders out
+  (in `full` it makes one without asking), and on Claude Code it then stops
+  with a `/maestro …` line to paste into a new session. Decline, and the
+  announcement says what that costs. Scout warns about it after the бриф.
 - Nothing else: no Python, no compiler, no `npm install` in your project.
   After installation Maestro's only network call is the update check — one GET
   per run, which `MAESTRO_NO_UPDATE_CHECK=1` turns off (see

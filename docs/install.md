@@ -30,8 +30,19 @@ The final отчёт is checked against what actually reached version control, a
 outside a repository that check has nothing to read. And a host decides whether
 it is inside a repository when its session starts: a `git init` run afterwards
 leaves it unable to raise a worktree for the rest of that session, so every wave
-of the прогон narrows to one таск. Both are announced rather than silent, and
-both are avoided by running `git init` first.
+of the прогон narrows to one таск. Both are avoided by running `git init` first.
+
+If you did not, Maestro checks before it asks anything else. In `semi`,
+`interview` and `manual` it offers to initialise a repository with a first
+commit; in `full` it does so without asking. The commit leaves environment
+files, private keys and dependency folders out through `.git/info/exclude`,
+which is local to the repository. Maestro never installs git and never sets
+`user.name` or `user.email`: when either is missing it names the command and
+lets you stop or go on without version control. On Claude Code a successful
+`git init` ends that прогон at once and prints a `/maestro …` line with your
+arguments; start a new session in the project and paste it. Declined, the
+announcement says that every wave is one таск wide and nothing is committed.
+Scout, run before `/maestro`, prints the same warning after its бриф.
 
 `node` runs the bundled helper that validates a complete state candidate,
 publishes it atomically, and serves the dashboard on the loopback interface.
