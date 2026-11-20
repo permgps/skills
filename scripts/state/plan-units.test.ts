@@ -5,6 +5,7 @@
 // violation, what the render copies, when a passage counts as restated, what
 // makes a unit changed, and what a reader's return failed to cover.
 
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -29,6 +30,8 @@ import {
   STALL_FROM_ROUND,
   STALL_RATIO,
   STALL_WINDOW,
+  TASK_FILE_BYTE_CEILING,
+  oversizedViolation,
   type Baseline,
   type RoundCount,
   type RoundReturn,
@@ -354,4 +357,52 @@ test('counting a 200 KB adversarial return stays fast', () => {
 test('the return-file pattern accepts every name the plan phase saves and nothing else', () => {
   for (const name of ['r1-01.md', 'r24-14.md', 'r3-01-2.md', 'r16-consistency.md', 'r16-consistency-2.md']) assert.match(name, RETURN_FILE, name);
   for (const name of ['r1-1.md', 'r-01.md', 'r1-consistency.txt', 'r1-notes.md', 'units.json', 'r1-01.md.bak']) assert.doesNotMatch(name, RETURN_FILE, name);
+});
+
+// --- the rendered task file ceiling -------------------------------------------
+
+/** A task file padded with ASCII instruction text to exactly `bytes` bytes, no facts section. */
+function taskOfBytes(bytes: number, filler = 'x'): string {
+  const head = '# Таск 04 — Padded\n\n- `U1` ';
+  const room = bytes - Buffer.byteLength(head, 'utf8') - 1;
+  const unit = Buffer.byteLength(filler, 'utf8');
+  return `${head}${filler.repeat(Math.floor(room / unit))}${'.'.repeat(room % unit)}\n`;
+}
+
+test('a task file of exactly the ceiling, or with no facts section under it, is not oversized', () => {
+  const exact = taskOfBytes(TASK_FILE_BYTE_CEILING);
+  assert.equal(Buffer.byteLength(exact, 'utf8'), TASK_FILE_BYTE_CEILING);
+  assert.equal(oversizedViolation('04', exact, [], []), null);
+  assert.equal(oversizedViolation('03', TASK, ['F-1', 'F-2'], parseSharedFacts(SHARED).facts), null);
+});
+
+test('many small cited facts under the ceiling are accepted', () => {
+  const shared = Array.from({ length: 80 }, (_, n) => `### F-${n + 1} — Fact ${n + 1}\n\n${'y'.repeat(900)}\n`).join('\n');
+  const { facts } = parseSharedFacts(shared);
+  const cited = facts.map(fact => fact.id);
+  const rendered = withFactsSection(TASK, renderFactsSection(cited, facts).section);
+  assert.ok(Buffer.byteLength(rendered, 'utf8') < TASK_FILE_BYTE_CEILING);
+  assert.equal(oversizedViolation('03', rendered, cited, facts), null);
+});
+
+test('a Cyrillic task file under the ceiling in characters but over it in bytes is oversized, and the message says bytes', () => {
+  const text = taskOfBytes(TASK_FILE_BYTE_CEILING + 2, 'ж');
+  assert.ok(text.length < TASK_FILE_BYTE_CEILING, 'fewer characters than the ceiling');
+  const violation = oversizedViolation('04', text, [], []);
+  assert.equal(violation?.kind, 'oversized');
+  assert.equal(violation?.bytes, Buffer.byteLength(text, 'utf8'));
+  assert.match(violation!.detail, /bytes, over the ceiling of 100000/);
+  assert.match(violation!.detail, /cut the таск/, 'the body alone is over, so the remedy is to cut');
+});
+
+test('an oversized file of copied facts names its five largest facts and asks for narrower ones', () => {
+  const sizes = [30_000, 25_000, 20_000, 15_000, 12_000, 1_000, 500];
+  const shared = sizes.map((size, n) => `### F-${n + 1} — Fact ${n + 1}\n\n${'z'.repeat(size)}\n`).join('\n');
+  const { facts } = parseSharedFacts(shared);
+  const cited = facts.map(fact => fact.id);
+  const rendered = withFactsSection(TASK, renderFactsSection(cited, facts).section);
+  const violation = oversizedViolation('03', rendered, cited, facts)!;
+  assert.deepEqual(violation.largestFacts!.map(fact => fact.id), ['F-1', 'F-2', 'F-3', 'F-4', 'F-5']);
+  assert.ok(violation.body! < 1_000, 'the body is the task text alone');
+  assert.match(violation.detail, /cite narrower facts: split the largest \(F-1, F-2, F-3, F-4, F-5\)/);
 });

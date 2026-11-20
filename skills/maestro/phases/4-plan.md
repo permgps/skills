@@ -343,6 +343,17 @@ unordered pair. Preserve `NN` task IDs, `blockedBy`, stable waves, and file zone
 Size tasks by the volume estimate of step 2 first, then around observable
 surfaces and independent ownership.
 
+**A rendered task file weighs at most 100 000 bytes.** `--plan-units` reports
+a larger one as `oversized`, with its size without facts and its five largest
+cited facts. Over the ceiling with a small body means the таск cites more than
+it serves: split the largest facts in `shared.md` so each таск cites only what
+it uses — user-contract quotations per требование or small group, so a таск
+cites those for the требования it serves and no others — then render again.
+A body over the ceiling on its own means the таск is too big: cut it. One
+прогон's task files weighed 166–265 KB, nine tenths of it the whole user
+contract and nearly every fact copied into all fourteen, and every reader and
+executor of every round was handed all of it.
+
 A task file that assumes context the executor does not have is the defect this
 phase produces most often. Read each one back as if you had never seen the spec.
 
@@ -469,8 +480,10 @@ a finding.** A required rendered criterion with an executable headless path is
 valid. The reader must also see each obligation/check ID and enough raw oracle
 provenance to know what result the task should test.
 
-Then hand **every** task file at once, with `interfaces.md` and, when the
-прогон has one, `codebase.md`, to one more fresh
+Then run `node .maestro/sync.mts --plan-bare`: it writes every task file
+without its facts section to `plan-reads/bare/`. Hand **every** bare task file
+at once, with `shared.md` once, `interfaces.md` and, when the прогон has one,
+`codebase.md`, to one more fresh
 subagent briefed by
 [`../prompts/plan-consistency-reader.md`](../prompts/plan-consistency-reader.md).
 It is not given `spec.md` or the манифест. It looks between tasks: collisions,
@@ -493,7 +506,8 @@ round 1 the list is every таск and every seam. In a later round it is the
 таски with a changed unit and the seams that name them, and the reader goes
 out only when some unit, fact or `interfaces.md` changed. Facts sections are
 generated copies of `shared.md`: identical copies in two task files are not a
-collision.
+collision, which is why this reader gets the bare files and one `shared.md`
+instead of fourteen copies of it — one прогон handed it 3.3 MB that way.
 
 **A thin таск is an observation, never a finding.** The reader may append one
 to a таск's `ok` line — `T04: ok — observation: thin — natural neighbour T05,
@@ -523,6 +537,14 @@ one thing.** Here, before any executor sees it:
   task file and `shared.md` for the same term, the same row, the same pattern,
   and fix every instance in this round. Log INFO `sweep` with
   `{ finding, swept }`.
+- **A writer lives for one round.** Writing the task files, or a round's
+  fixes, may be handed to a subagent, `maestro:plan-producer`. Each round is a
+  new dispatch, never a message to an earlier writer: it is handed that
+  round's findings, the units and `shared.md` entries they quote (the whole
+  task file only when a frame edit is needed), `interfaces.md`, and the three
+  rules above. It gets no earlier round's writer context and no orchestrator
+  history. Confirm its return before `--plan-render`. Log INFO `writer` with
+  `{ round, inputs }` once per round.
 
 Then record them in the G3 entry of the run state, one line per failed round as
 *Gates* below says — an empty list is a real answer, and a gate passed while
@@ -533,6 +555,11 @@ Its findings fell 147, 102, 66, 66, 57, 40, 46 and then crept down to seven,
 every one new, so the third-time rule never fired and only the sixty-round
 budget could have. The readers and the writer spent about 730 million tokens
 in that phase. The stall check would have asked at round 7.
+
+**Why a writer lives for one round.** In the same прогон one writer subagent
+was kept through all twenty-four rounds. Its context grew to 964 thousand
+tokens, and each of its 729 calls re-read it: about 370 million tokens, half
+the phase, for work a fresh context per round does from the findings alone.
 
 **Why units, rewrites and one home for a fact.** A прогон ran G3 for sixty-one
 rounds. Its first round found 244 things, and the tail never ended: in the last
@@ -748,7 +775,7 @@ itself.
 | `.maestro/<dir>/interfaces.md` | written once, the boundaries derived from the spec |
 | `.maestro/<dir>/shared.md` | every fact two or more таски need, once, as `### F-<n>`; absent when none is shared |
 | `.maestro/<dir>/tasks/units.json` | the unit, frame, fact and `interfaces.md` hashes `--plan-units --record` took after the last covered round |
-| `.maestro/<dir>/plan-reads/` | each G3 reader return of each round, as `r<round>-<NN>.md` or `r<round>-consistency.md`, and `trend.json` once the user answers a stall with "continue" |
+| `.maestro/<dir>/plan-reads/` | each G3 reader return of each round, as `r<round>-<NN>.md` or `r<round>-consistency.md`, `bare/` for the consistency reader, and `trend.json` once the user answers a stall with "continue" |
 | `.maestro/<dir>/tasks/NN-<slug>.md` | one file per таск, each self-sufficient |
 | `.maestro/state.js` | `tasks[]` filled whole — ids, `requirementIds`, `blockedBy`, `wave`, `zone`, `estimatedLines`, counters at zero; `G3` recorded as passed |
 

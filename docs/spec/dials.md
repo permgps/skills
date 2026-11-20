@@ -277,9 +277,13 @@ at that model's default effort.
 
 **Each dispatch says which brief it hands over.** Where the host's dispatch
 call takes a `description`, it opens with `maestro:<brief>` — the brief's file
-name without `.md`, `maestro:probe` for the probe — then the таск's id when the
-dispatch serves one: `maestro:executor 03`, `maestro:reviewer 03`,
-`maestro:task-reader`. The label changes nothing in the прогон. It is what lets
+name without `.md`, `maestro:probe` for the probe, `maestro:spec-producer` or
+`maestro:plan-producer` for a subagent the orchestrator hands the writing of
+the spec or the plan to — then the таск's id when the dispatch serves one:
+`maestro:executor 03`, `maestro:reviewer 03`, `maestro:task-reader`. A writer
+has no brief file and lives for one gate round: each round's fixes go to a new
+dispatch handed that round's findings and the text they quote
+([`phases.md`](phases.md) › Plan). The label changes nothing in the прогон. It is what lets
 the repository's cost measurement (`npm run metrics:cost`) attribute each
 subagent context to a role from the host's own log, instead of guessing from
 free text. A host whose dispatch call has no `description` keeps its own naming;

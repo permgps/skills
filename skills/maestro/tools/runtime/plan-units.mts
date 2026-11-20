@@ -30,8 +30,9 @@
 // Contract: docs/spec/phases.md, section "Task Granularity";
 // docs/spec/state-contract.md, `--plan-units`, `--plan-render`, `--plan-coverage`.
 
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createLogger } from './shared/log.mts';
@@ -52,6 +53,24 @@ export const FACTS_NOTICE = 'Generated from `shared.md` by `node .maestro/sync.m
 export const RESTATED_MIN = 160;
 export const SEAMS_HEADER = '| Seam | Producer task | Consumer tasks | Integration owner | Integration check |';
 export const BASELINE_FILE = 'units.json';
+/**
+ * Where `--plan-bare` writes each task file without its facts section, inside
+ * `plan-reads/`. The consistency reader looks between таски and is handed every
+ * task file at once: with the facts copied into each, one прогон handed it 3.3
+ * MB, fourteen copies of one `shared.md`. The bare files plus one `shared.md`
+ * carry the same text once.
+ */
+export const BARE_DIR = 'bare';
+/**
+ * The most a rendered task file may weigh, in UTF-8 bytes. A reader and an
+ * executor are each handed the whole file: one прогон's task files weighed
+ * 166–265 KB, about nine tenths of it copied facts, and every one of 274 task
+ * readers started at roughly 75 thousand tokens before reading a word of work.
+ * Across 233 recorded task files the median was 44 KB.
+ */
+export const TASK_FILE_BYTE_CEILING = 100_000;
+/** How many of an oversized file's largest cited facts its violation names. */
+const LARGEST_FACTS = 5;
 /** The trend's own state inside `plan-reads/`: the round the user last answered "continue" at. */
 export const TREND_FILE = 'trend.json';
 /** The first round whose findings are compared with an earlier round's. */
@@ -71,7 +90,30 @@ const FACT_ID = /\bF-\d+\b/g;
 
 export interface Unit { id: string; hash: string; facts: string[] }
 export interface Fact { id: string; title: string; hash: string; body: string }
-export interface Violation { kind: string; task?: string; id?: string; detail: string }
+export interface Violation {
+  kind: string; task?: string; id?: string; detail: string;
+  bytes?: number; ceiling?: number; body?: number; largestFacts?: Array<{ id: string; bytes: number }>;
+}
+
+/**
+ * `oversized` when the task file, as rendered, exceeds `TASK_FILE_BYTE_CEILING`
+ * bytes; null otherwise. `body` is the file without its facts section, so the
+ * message says whether to cite narrower facts or cut the таск.
+ */
+export function oversizedViolation(task: string, rendered: string, cited: readonly string[], facts: readonly Fact[]): Violation | null {
+  const bytes = Buffer.byteLength(rendered, 'utf8');
+  if (bytes <= TASK_FILE_BYTE_CEILING) return null;
+  const body = Buffer.byteLength(withoutFacts(rendered), 'utf8');
+  const known = new Map(facts.map(fact => [fact.id, fact]));
+  const largestFacts = [...new Set(cited)].filter(id => known.has(id))
+    .map(id => ({ id, bytes: Buffer.byteLength(known.get(id)!.body, 'utf8') }))
+    .sort((a, b) => b.bytes - a.bytes || byNumber(a.id, b.id)).slice(0, LARGEST_FACTS);
+  const remedy = body > TASK_FILE_BYTE_CEILING
+    ? 'its own text is over the ceiling — cut the таск'
+    : `cite narrower facts: split the largest (${largestFacts.map(fact => fact.id).join(', ')}) so the таск cites only what it serves, user-contract quotations only for its own требования`;
+  return { kind: 'oversized', task, bytes, ceiling: TASK_FILE_BYTE_CEILING, body, largestFacts,
+    detail: `the rendered task file is ${bytes} bytes, over the ceiling of ${TASK_FILE_BYTE_CEILING} (${body} without facts); ${remedy}` };
+}
 /** `frames` holds, per таск, the hash of its text outside every unit; a baseline recorded before it existed lacks it. */
 export interface Baseline { interfaces: string; facts: Record<string, string>; tasks: Record<string, Record<string, string>>; frames?: Record<string, string> }
 export interface ParsedTask { units: Unit[]; frame: string }
@@ -515,12 +557,21 @@ function listTasks(plan: Plan): { tasks: Array<Record<string, unknown>>; violati
     if (rendered.unknown.length === 0 && currentFactsSection(text) !== rendered.section) {
       violations.push({ kind: 'stale-facts', task, detail: 'the facts section differs from shared.md — run --plan-render' });
     }
+    // Measured as rendered: a stale section is about to be replaced, and the reader gets the replacement.
+    const oversized = oversizedViolation(task, rendered.unknown.length === 0 ? withFactsSection(text, rendered.section) : text, cited, plan.facts);
+    if (oversized) {
+      violations.push(oversized);
+      log.debug('units', 'largest cited facts of an oversized task file', { task, largestFacts: oversized.largestFacts });
+    }
     const fresh = new Set(changedUnits(task, parsed, plan.facts, interfacesHash, plan.baseline));
     changed += fresh.size;
     tasks.push({ id: task, frame: parsed.frame, units: parsed.units.map(unit => ({ ...unit, changed: fresh.has(unit.id) })) });
     log.debug('units', 'task parsed', { task, units: parsed.units.length, facts: cited.length, changed: fresh.size });
   }
-  for (const violation of violations) log.warn('units', violation.detail, { task: violation.task, kind: violation.kind, id: violation.id });
+  for (const violation of violations) {
+    log.warn('units', violation.detail, { task: violation.task, kind: violation.kind, id: violation.id,
+      ...(violation.bytes === undefined ? {} : { bytes: violation.bytes, ceiling: violation.ceiling }) });
+  }
   return { tasks, violations, changed };
 }
 
@@ -537,7 +588,7 @@ async function replaceFile(target: string, body: string): Promise<void> {
 }
 
 /**
- * `--plan-units [--record]`, `--plan-render` and `--plan-coverage <NN|consistency> <return-file>... [--all]`:
+ * `--plan-units [--record]`, `--plan-render`, `--plan-bare`, `--plan-trend [--continue]` and `--plan-coverage <NN|consistency> <return-file>... [--all]`:
  * one JSON result each. See the contract named at the top of this file for
  * every exit code.
  */
@@ -563,6 +614,8 @@ export async function planUnitsCommand(args: string[], runDir: string): Promise<
     return { result: { result: 'refused', violations: malformed }, code: 1 };
   }
   log.debug('facts', '[FIX] facts delimiters checked before plan command', { action: args[0], tasks: plan.tasks.size });
+
+  if (args[0] === '--plan-bare') return bareCommand(plan);
 
   if (args[0] === '--plan-render') {
     const updates: Array<{ task: string; file: string; body: string }> = [];
@@ -653,6 +706,32 @@ export async function planUnitsCommand(args: string[], runDir: string): Promise<
       changed: listed.changed, violations: listed.violations, restated, ...(trend ? { recorded: true, trend } : {}) },
     code: clean ? 0 : 1,
   };
+}
+
+/** `--plan-bare`: each task file without its facts section, under `plan-reads/bare/`, stale copies removed. */
+async function bareCommand(plan: Plan): Promise<Outcome> {
+  const bareDir = path.join(plan.planDir, 'plan-reads', BARE_DIR);
+  await mkdir(bareDir, { recursive: true });
+  const written: string[] = [];
+  let bytesBefore = 0;
+  let bytesAfter = 0;
+  for (const [task, { file, text }] of plan.tasks) {
+    const bare = withoutFacts(text);
+    const name = path.basename(file);
+    await replaceFile(path.join(bareDir, name), bare);
+    bytesBefore += Buffer.byteLength(text, 'utf8');
+    bytesAfter += Buffer.byteLength(bare, 'utf8');
+    written.push(name);
+    log.debug('bare', 'task file stripped of its facts', { task, before: Buffer.byteLength(text, 'utf8'), after: Buffer.byteLength(bare, 'utf8') });
+  }
+  const removed: string[] = [];
+  for (const name of await readdir(bareDir)) {
+    if (written.includes(name) || !TASK_FILE.test(name)) continue;
+    await unlink(path.join(bareDir, name));
+    removed.push(name);
+  }
+  log.info('bare', 'bare task files written', { tasks: written.length, removed: removed.length, bytesBefore, bytesAfter });
+  return { result: { result: 'bare', dir: path.relative(plan.planDir, bareDir), written, removed, bytesBefore, bytesAfter }, code: 0 };
 }
 
 /** `--plan-trend [--continue]`: the round trend; `--continue` restarts the window at the last round. */

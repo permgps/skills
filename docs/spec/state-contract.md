@@ -884,7 +884,10 @@ exit codes.
   there is no baseline, the baseline has no frames, or `interfaces.md` changed.
   `violations` are `{ kind, task?, id?, detail }`, with `kind` one of
   `duplicate-unit`, `no-units`, `duplicate-fact`, `unknown-fact` or
-  `stale-facts` or `malformed-facts`. `restated` lists each sentence of 160 characters or more that
+  `stale-facts`, `malformed-facts` or `oversized`. `oversized` is a task file
+  that, as rendered from `shared.md`, exceeds 100 000 UTF-8 bytes; it also
+  carries `bytes`, `ceiling`, `body` (the bytes without the facts section) and
+  `largestFacts` (up to five `{ id, bytes }`). `restated` lists each sentence of 160 characters or more that
   two or more task files carry outside their facts sections. `--record` writes
   `tasks/units.json` — every unit, frame, fact and `interfaces.md` hash — through a
   temporary file and a rename, and adds `recorded: true`.
@@ -916,6 +919,13 @@ exit codes.
   requests everything, whatever the baseline says.
   - Exit 0: covered. Exit 1: incomplete or malformed facts markers. Exit 2: bad arguments, an unreadable
     return file, or as above.
+- `--plan-bare` writes every task file without its facts section to
+  `plan-reads/bare/NN-<slug>.md`, through a temporary file and a rename, and
+  deletes a task-file-named copy there whose таск no longer exists. It reports
+  `{ result: "bare", dir, written, removed, bytesBefore, bytesAfter }`. This is
+  what the plan-consistency reader is handed, with `shared.md` once.
+  - Exit 0: written. Exit 1: malformed facts markers, nothing written. Exit 2
+    as above.
 - `--plan-trend [--continue]` counts each saved G3 round's open findings from
   the returns in the run directory's `plan-reads/`: files named
   `r<round>-<NN>.md` or `r<round>-consistency.md`, each with an optional
@@ -936,7 +946,7 @@ exit codes.
   `trend`.
   - Exit 0: any verdict. Exit 2: an unreadable `plan-reads/` or return file,
     `--continue` with no saved round, or as above.
-  - Canonical module: `tools/runtime/plan-units.mts`, for all four commands.
+  - Canonical module: `tools/runtime/plan-units.mts`, for all five commands.
 - `--openspec-index` reads the project's OpenSpec tree and reports
   `{ present, anchor, capabilities: [{ capability, path, requirements: [{ name, scenarios }] }],
   changes: [{ name, maestroRun }], archived: [{ folder, change }], incomplete, reasons, unreadable }`

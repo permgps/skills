@@ -24,7 +24,7 @@ import { formatViolation, type Violation } from '../shared/violation.ts';
 // exactly the field the прогон reads to say a newer Maestro is out.
 import { metadataVersion } from '../../skills/maestro/tools/runtime/update-check.mts';
 import { closingSubject } from '../../skills/maestro/tools/runtime/history.mts';
-import { FACTS_START, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW } from '../../skills/maestro/tools/runtime/plan-units.mts';
+import { FACTS_START, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW, TASK_FILE_BYTE_CEILING } from '../../skills/maestro/tools/runtime/plan-units.mts';
 import { KNOWN_MEMORY_FILES } from '../memory/markers.ts';
 import { PROGRESS_FILE } from '../memory/progress.ts';
 
@@ -1253,6 +1253,25 @@ export const STALL_ANCHORS: readonly Anchor[] = [
 ];
 
 /**
+ * A writer the orchestrator hands the spec or the plan to lives for one gate
+ * round. One plan writer kept through twenty-four rounds grew to 964 thousand
+ * tokens and re-read it on each of 729 calls, half the plan phase's cost; the
+ * rule is prose, so each phase that reruns under a gate carries it.
+ */
+export const WRITER_ANCHORS: readonly Anchor[] = [
+  { file: 'phases/4-plan.md', literal: '**A writer lives for one round.**',
+    why: 'a plan writer continued across rounds is what made one plan phase cost more than the whole build' },
+  { file: 'phases/4-plan.md', literal: '`maestro:plan-producer`',
+    why: 'the label is how the cost measurement finds the writer; without it the writer is unattributed' },
+  { file: 'phases/3-spec.md', literal: '**A writer lives for one round.**',
+    why: 'G2 reruns the spec phase the same way G3 reruns the plan, and a spec writer kept across rounds grows the same way' },
+  { file: 'phases/3-spec.md', literal: '`maestro:spec-producer`',
+    why: 'the label is how the cost measurement finds the writer' },
+  { file: 'SKILL.md', literal: 'which lives for one gate round',
+    why: 'the dispatch rule is resident; a phase file read once does not survive a compaction' },
+];
+
+/**
  * The literal text that makes a G3 reader an enumeration rather than a sample.
  *
  * The helper numbers units, renders shared facts and checks each return's
@@ -1272,8 +1291,14 @@ export const PLAN_UNIT_ANCHORS: readonly Anchor[] = [
     why: 'a fact two таски need, restated in each, is how three task files came to say three things about one row' },
   { file: 'phases/4-plan.md', literal: FACTS_START,
     why: 'the marker is how the helper finds the section it owns; a phase naming another marker sends the orchestrator to edit by hand' },
+  { file: 'phases/4-plan.md', literal: `A rendered task file weighs at most ${String(TASK_FILE_BYTE_CEILING).replace(/\B(?=(\d{3})+$)/g, ' ')} bytes`,
+    why: 'the helper refuses an oversized file; a phase that does not state the ceiling or the remedy leaves the writer to pad facts back in' },
   { file: 'phases/4-plan.md', literal: 'never append',
     why: 'a fix appended beside the text it corrects is the contradiction the next reader finds' },
+  { file: 'phases/4-plan.md', literal: 'node .maestro/sync.mts --plan-bare',
+    why: 'without the bare copies the consistency reader is handed every fact once per таск; one прогон handed it 3.3 MB' },
+  { file: 'prompts/plan-consistency-reader.md', literal: '`plan-reads/bare/NN-<slug>.md`',
+    why: 'the brief must say exactly what the reader receives, or it asks for the facts it was given once in shared.md' },
   { file: 'phases/8-repair.md', literal: '--plan-coverage consistency <return file> --all',
     why: 'repair re-reads a plan whose units did not move since the last round; without --all the check asks about nothing and refuses every return' },
   { file: 'prompts/task-reader.md', literal: 'one verdict line per unit',
@@ -1776,6 +1801,7 @@ export async function checkBundle(
     for (const v of missingAnchors(byFile, ROUND_ANCHORS, 'rounds')) add(v.check, v.file, v.line, v.message);
     for (const v of missingAnchors(byFile, PLAN_UNIT_ANCHORS, 'units')) add(v.check, v.file, v.line, v.message);
     for (const v of missingAnchors(byFile, STALL_ANCHORS, 'stall')) add(v.check, v.file, v.line, v.message);
+    for (const v of missingAnchors(byFile, WRITER_ANCHORS, 'writer')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- commits a later session can trace ---------------------------------------

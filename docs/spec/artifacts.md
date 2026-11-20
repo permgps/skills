@@ -21,6 +21,7 @@ project that was built, not with Maestro.
 │   ├── tasks/units.json
 │   ├── plan-reads/r<round>-<NN>.md
 │   ├── plan-reads/trend.json
+│   ├── plan-reads/bare/NN-<slug>.md
 │   ├── tasks/NN-<slug>-handoff.md
 │   ├── reviews/NN-<slug>.md
 │   ├── reviews/standards.md
@@ -121,9 +122,10 @@ actually built.
 | `interfaces.md` | plan | build, review, G3, memory | no |
 | `discovered-interfaces.md` | build | build, memory | append-only |
 | `shared.md` | plan | the plan, through `--plan-render` into each citing task file | no |
-| `tasks/NN-<slug>.md` | plan | build, review, G3 | no |
+| `tasks/NN-<slug>.md` | plan | build, review, G3 | no, at most 100 000 bytes as rendered (`--plan-units` › `oversized`) |
 | `tasks/units.json` | plan | the plan, through `--plan-units` and `--plan-coverage` | yes, rewritten whole by `--plan-units --record` after each covered round |
 | `plan-reads/r<round>-<NN>.md` | plan | the plan, through `--plan-coverage` and `--plan-trend` | no |
+| `plan-reads/bare/NN-<slug>.md` | plan | the plan-consistency reader, with `shared.md` once | yes, rewritten whole by `--plan-bare` before each consistency reading |
 | `plan-reads/trend.json` | plan | the plan, through `--plan-trend` and `--plan-units --record` | yes, rewritten whole by `--plan-trend --continue` when the user answers a G3 stall with "continue" |
 | `tasks/NN-<slug>-handoff.md` | build | build, review | no |
 | `reviews/NN-<slug>.md` | review | repair, acceptance | append-only |

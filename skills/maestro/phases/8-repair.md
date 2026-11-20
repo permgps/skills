@@ -132,7 +132,8 @@ Entry: a blocking finding, failed check or G4 disagreement against one parent
    superseding readiness record. A defect that crosses таски goes back to the
    plan-consistency reader, briefed by
    [plan-consistency-reader.md](../prompts/plan-consistency-reader.md) with every
-   task file and `interfaces.md`, before any executor. Its return is held to
+   bare task file (`node .maestro/sync.mts --plan-bare`), `shared.md` once and
+   `interfaces.md`, before any executor. Its return is held to
    every таск and seam by
    `node .maestro/sync.mts --plan-coverage consistency <return file> --all`:
    `--all`, because no unit moved since the plan's last round, so without it

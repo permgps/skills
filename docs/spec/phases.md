@@ -666,7 +666,7 @@ blockers' `D##` rows; those do not exist when the reader reads, so a task file
 must be buildable without them. The executor is also handed `codebase.md` and
 the task-file reader is not, for the same reason: a task file is buildable
 without it, and it saves an executor a rediscovery without filling a gap. A plan-consistency reader sees all of them
-with `interfaces.md` and `codebase.md`, and without `spec.md` or the манифест. It reports what
+without their generated facts sections, with `shared.md` once, `interfaces.md` and `codebase.md`, and without `spec.md` or the манифест. It reports what
 lives between таски: collisions, unowned artifacts or writers, completion
 artifacts outside allowed writes, prerequisites with no upstream producer, a
 producer and consumer that disagree on a route, method, DTO, migration or port,

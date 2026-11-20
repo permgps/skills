@@ -33,6 +33,7 @@ import {
   STALL_ANCHORS,
   STALL_RATIO_WORD,
   STALL_WINDOW_WORD,
+  WRITER_ANCHORS,
   GATE_ROUND_BUDGET,
   GATE_ROUND_PHRASE,
   textAfterHandoff,
@@ -1822,6 +1823,19 @@ for (const anchor of STALL_ANCHORS) {
       const violations = (await checkBundle(copy)).filter(v => v.check === 'stall');
       assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
       assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}
+
+for (const anchor of WRITER_ANCHORS) {
+  test(`${anchor.file} losing "${anchor.literal}" is the one writer finding, named on that file`, async () => {
+    await withShippedCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy)).filter(v => v.check === 'writer');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
     });
   });
 }

@@ -436,3 +436,85 @@ test('a round with a return that carries no verdict is unknown, and a trend.json
     assert.match(unknown.stderr, /WARN \[plan-units\.trend\] trend\.json carries no positive integer trendFrom/);
   } finally { await target.dispose(); }
 });
+
+test('an oversized rendered task file is a violation, and the same run passes once its facts are split', async () => {
+  const target = await project();
+  try {
+    await target.write('shared.md', `# Shared facts\n\n### F-1 — The whole user contract\n\n${'Quoted request text. '.repeat(5_000)}\n`);
+    assert.equal(target.run('--plan-render').code, 0);
+    const oversized = target.run('--plan-units');
+    assert.equal(oversized.code, 1);
+    const violations = oversized['violations'] as Array<{ kind: string; task: string; bytes: number; largestFacts: Array<{ id: string }> }>;
+    assert.deepEqual(violations.map(violation => [violation.kind, violation.task]), [['oversized', '02'], ['oversized', '03']]);
+    assert.ok(violations[0]!.bytes > 100_000);
+    assert.deepEqual(violations[0]!.largestFacts.map(fact => fact.id), ['F-1']);
+    assert.match(oversized.stderr, /WARN \[plan-units\.units\] the rendered task file is \d+ bytes, over the ceiling of 100000.*"bytes":\d+,"ceiling":100000/);
+
+    await target.write('shared.md', SHARED);
+    assert.equal(target.run('--plan-render').code, 0);
+    const second = target.run('--plan-units');
+    assert.equal(second.code, 0, 'a second listing in the same run is clean once the fact is narrow');
+  } finally { await target.dispose(); }
+});
+
+test('a units.json from the previous release still lists an oversized file as a violation, never a parse error', async () => {
+  const target = await project();
+  try {
+    await target.write('tasks/04-padded.md', `# Таск 04 — Padded\n\n- \`U1\` ${'x'.repeat(120_000)}\n`);
+    target.run('--plan-render');
+    // Recorded before frames existed: the previous shape of the baseline.
+    await target.write('tasks/units.json', JSON.stringify({ interfaces: 'old', facts: {}, tasks: { '02': { U1: 'old' } } }));
+    const listed = target.run('--plan-units');
+    assert.equal(listed.code, 1);
+    assert.equal(listed['result'], 'listed');
+    assert.deepEqual((listed['violations'] as Array<{ kind: string; task: string }>).map(violation => [violation.kind, violation.task]), [['oversized', '04']]);
+  } finally { await target.dispose(); }
+});
+
+test('--plan-bare writes each task file without its facts section, and a file with no section as it is', async () => {
+  const target = await project();
+  try {
+    assert.equal(target.run('--plan-render').code, 0);
+    const rendered = await target.read('tasks/02-search-page.md');
+    assert.ok(rendered.includes(FACTS_START));
+    const bare = target.run('--plan-bare');
+    assert.equal(bare.code, 0);
+    assert.equal(bare['result'], 'bare');
+    assert.deepEqual(bare['written'], ['02-search-page.md', '03-verify-search.md']);
+    assert.ok((bare['bytesAfter'] as number) < (bare['bytesBefore'] as number));
+    assert.match(bare.stderr, /INFO \[plan-units\.bare\] bare task files written/);
+    const stripped = await target.read('plan-reads/bare/02-search-page.md');
+    assert.ok(!stripped.includes(FACTS_START) && !stripped.includes(FACTS_END));
+    assert.ok(stripped.includes('- `U1` Keep the district from the address, as F-1 says.'), 'the units stay, citing the fact by id');
+
+    await target.write('tasks/04-plain.md', '# Таск 04 — Plain\n\n- `U1` Cite nothing.\n');
+    target.run('--plan-bare');
+    assert.equal(await target.read('plan-reads/bare/04-plain.md'), '# Таск 04 — Plain\n\n- `U1` Cite nothing.\n');
+  } finally { await target.dispose(); }
+});
+
+test('--plan-bare removes the copy of a таск that no longer exists, and a second run overwrites the rest', async () => {
+  const target = await project();
+  try {
+    target.run('--plan-render');
+    await target.write('tasks/04-gone.md', '# Таск 04 — Gone\n\n- `U1` Soon merged.\n');
+    target.run('--plan-bare');
+    await rm(path.join(target.plan, 'tasks/04-gone.md'));
+    await target.write('tasks/03-verify-search.md', '# Таск 03 — Verify the search page\n\n## Done means\n\n- `U1` Rewritten.\n');
+    const again = target.run('--plan-bare');
+    assert.deepEqual(again['removed'], ['04-gone.md']);
+    assert.deepEqual((await readdir(path.join(target.plan, 'plan-reads/bare'))).sort(), ['02-search-page.md', '03-verify-search.md']);
+    assert.match(await target.read('plan-reads/bare/03-verify-search.md'), /Rewritten/);
+  } finally { await target.dispose(); }
+});
+
+test('--plan-bare refuses malformed facts markers and writes nothing', async () => {
+  const target = await project();
+  try {
+    await target.write('tasks/02-search-page.md', `${TASK_02}\n${FACTS_START}\nhalf a section\n`);
+    const refused = target.run('--plan-bare');
+    assert.equal(refused.code, 1);
+    assert.equal(refused['result'], 'refused');
+    assert.equal(await readdir(target.plan).then(names => names.includes('plan-reads')), false);
+  } finally { await target.dispose(); }
+});

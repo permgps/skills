@@ -305,6 +305,13 @@ that reached the run state and not the бриф.
 - A failed G2 returns control here: this phase runs again with the findings as
   input. It may fail twice on the same finding; on the third the прогон stops
   and reports what cannot be satisfied rather than looping.
+- **A writer lives for one round.** Writing `spec.md`, or a round's fixes,
+  may be handed to a subagent, `maestro:spec-producer`. Each round is a new
+  dispatch, never a message to an earlier writer: it is handed that round's
+  findings, the passages they quote and the inputs this phase names, and no
+  earlier writer's context. A writer kept across rounds re-reads everything
+  it ever saw on every call; one plan writer kept for twenty-four rounds grew
+  to 964 thousand tokens.
 - **G2 runs at most 60 rounds, whatever each one found.** A round is one
   evaluation of the gate: every reader dispatched for it and what came back. A
   failed round appends one line to G2's `findings` that opens with its round
