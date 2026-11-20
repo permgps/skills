@@ -23,6 +23,8 @@ import {
   PROGRESS_LINE_ANCHORS,
   SIZE_ANCHORS,
   STOP_ANCHORS,
+  VCS_ANCHORS,
+  SCOUT_VCS_ANCHORS,
   TRACE_ANCHORS,
   LANDING_ANCHORS,
   RESUME_ANCHORS,
@@ -604,6 +606,59 @@ for (const anchor of PROGRESS_ANCHORS) {
       const violations = (await checkBundle(copy)).filter(v => v.check === 'memory');
       assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
       assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}
+
+// --- version control is offered before anything else is asked ---------------
+
+async function withScoutCopy(body: (copy: string) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'bundle-integrity-scout-'));
+  const copy = path.join(dir, 'scout');
+  try {
+    await cp(fileURLToPath(new URL('../../skills/scout', import.meta.url)), copy, { recursive: true });
+    await body(copy);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test('the shipped bundles carry every version-control anchor, and report none missing', async () => {
+  await withShippedCopy(async copy => {
+    for (const anchor of VCS_ANCHORS) {
+      const body = await readFile(path.join(copy, anchor.file), 'utf8');
+      assert.ok(body.replace(/\s+/g, ' ').includes(anchor.literal), `${anchor.file}: ${anchor.literal}`);
+    }
+    assert.deepEqual((await checkBundle(copy)).filter(v => v.check === 'vcs'), []);
+  });
+  await withScoutCopy(async copy => {
+    assert.deepEqual((await checkBundle(copy, bundleProfileFor(copy))).filter(v => v.check === 'vcs'), []);
+  });
+});
+
+for (const anchor of VCS_ANCHORS) {
+  test(`${anchor.file} losing "${anchor.literal}" is the one vcs finding, named on that file`, async () => {
+    await withShippedCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy)).filter(v => v.check === 'vcs');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
+      assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}
+
+for (const anchor of SCOUT_VCS_ANCHORS) {
+  test(`scout ${anchor.file} losing "${anchor.literal}" is the one vcs finding, named on that file`, async () => {
+    await withScoutCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      assert.ok(flat.includes(anchor.literal), `scout ${anchor.file} carries no "${anchor.literal}"`);
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy, bundleProfileFor(copy))).filter(v => v.check === 'vcs');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
     });
   });
 }

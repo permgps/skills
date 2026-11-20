@@ -70,6 +70,13 @@ Tell the user what happens to these: Maestro's briefing asks about every fork th
 бриф opens, so an unresolved question surfaces there on its own. Nothing is lost
 by leaving it out; it is asked one phase later, by the thing that will build it.
 
+**Then say whether the project is under git**, also outside the block. Run
+`git rev-parse --is-inside-work-tree` in the project directory. When it does
+not print `true`, add one line in the user's language: there is no git here, so
+Maestro's waves would run one таск at a time. They should run `git init` and
+open a new session for `/maestro`, or Maestro will offer it at its first step.
+You only read: never run `git init` yourself (`B6`).
+
 ## 5. Say what the session cost, and what it did not keep
 
 Two or three lines:

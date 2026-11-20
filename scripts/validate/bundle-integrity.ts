@@ -1019,6 +1019,43 @@ export const STOP_ANCHORS: readonly Anchor[] = [
 ];
 
 /**
+ * The literal text that offers version control before anything else is asked.
+ *
+ * A real прогон (2026-11) ran in a project with no repository: preflight's one
+ * sentence "say so and continue" was not said, and every wave ran one таск wide
+ * because no worktree comes up outside a repository. The offer now opens the
+ * dials phase, and the announcement names what declining costs. Matched
+ * literally for the reason `MEMORY_ANCHORS` is. `vcs-init.test.ts` executes the
+ * fenced block under the marker, so the commands here are the commands run.
+ * Whether a top-level entry looks secret is the user's judgement, read off the
+ * list the question shows, so no anchor stands for it.
+ */
+export const VCS_ANCHORS: readonly Anchor[] = [
+  { file: 'phases/0-dials.md', literal: '<!-- maestro:vcs:init -->',
+    why: 'the first-commit block is found by this marker, and the test runs exactly that block' },
+  { file: 'phases/0-dials.md', literal: 'git rev-parse --is-inside-work-tree',
+    why: 'a project with no repository is the case the step exists for' },
+  { file: 'phases/0-dials.md', literal: 'git rev-parse --verify --quiet HEAD',
+    why: 'a repository with no commit gives no worktree either, and is offered only the commit' },
+  { file: 'phases/0-dials.md', literal: 'git commit --allow-empty',
+    why: 'an empty project still needs the HEAD commit a worktree is made from' },
+  { file: 'phases/0-dials.md', literal: '.git/info/exclude',
+    why: 'without the exclusions the first commit takes environment files and dependency trees' },
+  { file: 'phases/0-dials.md', literal: 'In `full`, initialise without asking',
+    why: 'the user chose full to act for them; a full прогон that skips the offer runs sequentially in silence' },
+  { file: 'phases/0-dials.md', literal: 'start a new session in this directory and paste it',
+    why: 'on Claude Code a mid-session git init gives commits and still no worktrees' },
+  { file: 'phases/0-preflight.md', literal: 'no version control — every wave is one таск wide and nothing is committed',
+    why: 'a declined offer is otherwise said nowhere the user is made to read' },
+];
+
+/** Scout's warning, printed after the бриф when the project has no repository. */
+export const SCOUT_VCS_ANCHORS: readonly Anchor[] = [
+  { file: 'steps/5-compose.md', literal: 'git rev-parse --is-inside-work-tree',
+    why: 'Scout is often the session before /maestro, the one moment a git init costs nothing' },
+];
+
+/**
  * The literal text that says a стадия transition in the chat.
  *
  * An outside report (2026-10-13) found the user not told quickly enough where
@@ -1681,6 +1718,14 @@ export async function checkBundle(
   // Only a bundle with an executor brief builds and stops; Scout has none.
   if (byFile.has('prompts/executor.md')) {
     for (const v of missingAnchors(byFile, STOP_ANCHORS, 'stops')) add(v.check, v.file, v.line, v.message);
+  }
+
+  // --- version control is offered before anything else is asked ---------------
+  if (byFile.has('phases/0-dials.md')) {
+    for (const v of missingAnchors(byFile, VCS_ANCHORS, 'vcs')) add(v.check, v.file, v.line, v.message);
+  }
+  if (byFile.has('steps/5-compose.md')) {
+    for (const v of missingAnchors(byFile, SCOUT_VCS_ANCHORS, 'vcs')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- a стадия transition is said in the chat ---------------------------------

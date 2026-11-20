@@ -61,6 +61,17 @@ asks about *every fork the бриф opens*, so a question that survived Scout su
 there on its own. Scout's open list is for the user, so they know what they are
 walking in with.
 
+One more line follows the бриф, and only when the project directory is not a
+git repository: that Maestro's waves would then run one таск at a time, and that
+running `git init` and opening a new session for `/maestro` avoids it. Scout is
+often the session before `/maestro`, which makes it the one moment this costs
+nothing — on Claude Code a repository created inside the session still gives no
+worktrees. Scout only reads (`git rev-parse --is-inside-work-tree`) and never
+initialises anything: `B6` keeps it out of what a прогон reads, and the offer
+itself is Maestro's, made at its first step. The line is outside the block for
+the same reason the open questions are: inside it, it would be numbered as a
+требование.
+
 **The cost, recorded rather than hidden:** the reasons live only in the Scout
 session and in the findings file. A user who comes back a week later holding the
 ТЗ alone has the questions and not why they were asked.

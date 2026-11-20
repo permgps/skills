@@ -1902,10 +1902,13 @@ option the other three columns put in front of the user marked as recommended,
 taken without asking.
 
 **`auto` means the phase does not wait for approval — not that it says
-nothing.** Preflight asks about a dirty working tree and about an English name
+nothing.** The dials phase offers version control at its first step;
+preflight asks about a dirty working tree and about an English name
 for the run; the manifest phase shows the numbered манифест and asks whether
-anything was missed. Both ask in `semi`, `interview` and `manual`, and both stop
-asking in `full` while still saying what they decided. A cell of this table is
+anything was missed. All three ask in `semi`, `interview` and `manual`, and all
+three stop asking in `full` while still saying what they decided — for version
+control, `full` decides to initialise ([`dials.md`](dials.md), *Version Control,
+Before Any Question*). A cell of this table is
 about a human *gate*: a point where the прогон waits. It is not a promise of
 silence, and `S4` in [`safety.md`](safety.md) asks about consequence in every
 column including the first.

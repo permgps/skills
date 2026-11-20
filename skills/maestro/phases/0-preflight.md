@@ -21,8 +21,9 @@ question about the бриф is asked.
 - In `full` mode do not ask: state that the tree was dirty at the start and
   continue. It is a question about consequence only if something is about to be
   overwritten, and nothing here overwrites.
-- If there is no repository at all, say so and continue. Version control is how
-  the отчёт is later checked, not how the run works.
+- Version control was settled by the dials phase's first step, which offered
+  to initialise a repository before anything else was asked. Carry its answer.
+  When the прогон goes on without one, step 6 says so.
 
 ### 1b. Resolve the host
 
@@ -529,6 +530,12 @@ it costs, one line each. A прогон that quietly ran its таски one at a
 because the host had no fan-out looks exactly like a прогон whose plan cut one
 таск, and this is the cheapest place to tell the two apart.
 
+**When the прогон has no repository**, because the offer at the dials phase's
+first step was declined or could not be carried out, add the line
+`no version control — every wave is one таск wide and nothing is committed`,
+in the прогон's language, with the reason in a few words. Review then reads the
+working tree instead of a diff, and memory makes no closing commit.
+
 **Add the models line** the dials composed, then a refused pin (`absent`,
 `unreadable`) and a model the host reported in place of the one requested, one
 line each.
@@ -559,7 +566,7 @@ nothing yet to check against the user's words.
 | `.maestro/dashboard.html` | copied, mirrored, and opened |
 | `.maestro/sync.mts`, `runtime/`, `index.html` | complete helper copied and index placed when available |
 | the dashboard address | said in the chat, with the tool's folded-pane line beside it |
-| the announcement | shown, with any missing host capability named |
+| the announcement | shown, with any missing host capability named, version control included |
 | the update line | in the announcement only when step 4c returned `newer` |
 
 ## Source Audit Capability

@@ -112,7 +112,8 @@ every gate still runs.
 
 Do not go looking for a repair. `git init` mid-прогон does not give the host a
 worktree it decided it could not make; preflight settled that question and this
-phase spends the answer.
+phase spends the answer. The offer to initialise a repository is made once,
+at the dials phase's first step, and never during build.
 
 ### 4. Hand each таск over
 

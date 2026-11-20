@@ -4,6 +4,65 @@ Read at the start of preflight, before anything else. Resolve the dials once,
 announce them, and record them in the run state. Every later phase applies them
 and none of them re-resolves.
 
+## First: Version Control
+
+Before any question below and before anything is written, find out whether the
+project is under version control. Without a repository no worktree comes up, so
+every wave runs one таск wide and nothing is committed. A прогон once found that
+out silently, halfway through. Now is the one moment fixing it costs nothing.
+
+Run these from the project root, in this order, and stop at the first that settles it:
+`git --version`, `git rev-parse --is-inside-work-tree`,
+`git rev-parse --verify --quiet HEAD`, then `git config user.name` and
+`git config user.email`.
+
+| What you found | Ask (`semi`, `interview`, `manual`) | In `full`, initialise without asking |
+|---|---|---|
+| a work tree with a `HEAD` commit | nothing; go on to the dials | nothing |
+| no `git` binary | **stop**: install git (macOS `xcode-select --install`, Linux the package manager, Windows git-scm.com), then run the same `/maestro …` again; or **continue without version control** | continue without version control; say in one line how to install git |
+| no work tree, `user.name` and `user.email` set | **initialise** (recommended); or **continue without version control** | initialise |
+| no work tree, identity missing | **stop**: run `git config --global user.name "…"` and `git config --global user.email "…"`, then the same `/maestro …` again; or **continue without version control** | continue without version control; name the two commands in one line |
+| a work tree, `HEAD` names no commit | **make the first commit** (recommended); or **continue without version control** | make the first commit |
+
+The mode is the one a typed token or a pinned `.maestro/config.json` gives;
+with neither it is `semi`, so ask. The register is not asked yet: unless one was
+typed or pinned, word the question as `plain` requires. When it offers to
+initialise, name the top-level entries the first commit will hold, so the user
+can see that nothing private is among them. In `full` say the same list in the
+one line that reports the commit. Never install git, and never set an identity
+yourself.
+
+**Initialising** runs this block from the project root. The first-commit row
+runs it from its second line, without `git init`:
+
+<!-- maestro:vcs:init -->
+```sh
+git init
+mkdir -p .git/info && printf '%s\n' '.env' '.env.local' '.env.*.local' '*.pem' '*.key' 'node_modules/' '.venv/' 'venv/' '__pycache__/' '.DS_Store' >> .git/info/exclude
+git add -A
+git commit --allow-empty -m "chore: start version control" -m "Made by Maestro before its first прогон in this project."
+```
+
+`.git/info/exclude` belongs to the repository, not to the project. The patterns
+keep secrets and dependency trees out of the commit and the tree clean after it.
+Do not add build folders to it: an excluded path makes a later landing's
+`git add` refuse. When a line fails, run none after it, show git's own output,
+and continue without version control, saying so in one line.
+
+**On Claude Code, a successful `git init` ends this прогон here, in every mode.**
+That host decides whether worktrees exist when its session starts, and a later
+`git init` does not change its mind. Print the user's arguments verbatim as one
+block, `/maestro <arguments>`, and tell them to start a new session in this
+directory and paste it. Write nothing under `.maestro/` and raise no dashboard.
+On every other host, and after a first commit alone on any host, go on. The
+preflight worktree probe still decides whether worktrees come up.
+
+A прогон that continues without version control says so again in the
+announcement (preflight step 6). A прогон being recovered reads `state.js`
+(`SKILL.md`, *A прогон that stopped without finishing*) and never comes through
+here: its таски record no commits, and a history appearing midway would be read
+against them.
+
 ## What The Arguments Contain
 
 Everything typed after `/maestro` is six things: a **register**, a

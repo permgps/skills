@@ -361,6 +361,68 @@ is written `<provider>:<model>` and split at its first `:` when it is passed
 ([`hosts.md`](hosts.md) *Where Each Host Lists Its Models*).
 `deepseek-official:deepseek-flash` is the default route dsh 0.2.1-rc.2 composes.
 
+### Version Control, Before Any Question
+
+A new прогон checks version control **first**: before the first-run questions
+below, before any token is acted on and before anything is written. A прогон
+whose project had no repository used to say so in one sentence nobody was made
+to read, and then ran every wave one таск wide, because no worktree comes up
+outside a repository. The only cheap moment to change that is before anything
+else has happened: a restart there costs one message and loses no answer.
+
+Four commands settle it, in this order, from the project root: `git --version`,
+`git rev-parse --is-inside-work-tree`, `git rev-parse --verify --quiet HEAD`,
+then `git config user.name` and `git config user.email`.
+
+| What they found | `semi`, `interview`, `manual` | `full` |
+|---|---|---|
+| a work tree with a `HEAD` commit | nothing is asked or said here | the same |
+| no `git` binary | a question: stop, install git and run the same `/maestro …` again, or continue without version control | continues without version control and says how to install git, in one line |
+| no work tree, identity set | a question: initialise a repository with a first commit (recommended), or continue without version control; the question names the top-level entries the first commit will hold | initialises without asking and says so in one line, with the same list |
+| no work tree, no identity | a question: stop, set `user.name` and `user.email` with the two commands it names and run the same `/maestro …` again, or continue without version control | continues without version control and names the two commands, in one line |
+| a work tree whose branch has no commit yet | the question of the *no work tree, identity set* row, offering only the first commit | makes the first commit without asking |
+
+The mode this step uses is the one the typed tokens and a pinned
+`.maestro/config.json` give; with neither, the built-in default `semi` applies,
+so the step asks. The register question has not been asked yet, so a register
+neither typed nor pinned is worded as `plain` requires — the one wording every
+reader can follow.
+
+**The first commit keeps secrets and dependency trees out.** Before `git add`,
+the step appends a fixed list of patterns — environment files, private keys,
+`node_modules/`, Python virtual environments and caches, `.DS_Store` — to
+`.git/info/exclude`, which belongs to the repository and is not a project file.
+It also keeps the tree clean after the commit, so the dirty-tree question in
+preflight does not fire on the прогон that follows. Build output folders are
+deliberately left out of the list: an excluded path makes a later landing's
+`git add` refuse, and some projects keep source there. The commit is made with
+`--allow-empty`, so an empty project still gets the `HEAD` commit a worktree
+needs. Any command that fails stops the sequence; git's own output is shown and
+the прогон continues without version control. A repository left without a commit
+is the last row on the next прогон.
+
+**`full` initialises instead of asking**, and that is the user's own choice of
+`full` acting for them, not an exception to S4. `git init` and a local commit are
+neither irreversible nor outward-facing: removing `.git` undoes both, and
+nothing is pushed. The question is about the shape of the прогон, which is what
+`full` hands to Maestro.
+
+**On Claude Code a successful initialisation stops the прогон, in every mode
+including `full`.** That host settles whether worktrees are available when its
+session starts, and a later `git init` does not reopen the question
+([`hosts.md`](hosts.md), Claude Code). Continuing would give commits and still
+run every wave one таск wide. So the step prints the user's arguments verbatim
+as one block, `/maestro <arguments>`, tells them to start a new session in this
+directory and paste it, and writes nothing under `.maestro/`. On every other
+host the прогон continues, and preflight's worktree probe still decides whether
+worktrees come up. A first commit on a branch that had none does not stop on
+any host: that session already began inside a repository.
+
+The step belongs to a new прогон started by `/maestro`. Recovering a прогон that
+stopped without finishing reads `state.js` and never passes through it: such a
+run's таски record no commits, and a history appearing under them midway would
+be read against them.
+
 ### The First Run In A Project
 
 When no `.maestro/config.json` exists, the run asks once, at the point the dials

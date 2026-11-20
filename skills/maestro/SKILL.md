@@ -43,7 +43,7 @@ once after every closure, acceptance's or repair's; **OpenSpec Export** ([`phase
 its review, or by carrying a требование G4 disagreed about.
 
 Dial resolution has its own file, [`phases/0-dials.md`](phases/0-dials.md), read
-at the start of Preflight before anything else.
+at the start of Preflight before anything else; its first step checks version control.
 
 **If you ever reach a phase whose file is missing, stop and say so.** Do not
 improvise it from the sentence that names it or from a row of the table above:
