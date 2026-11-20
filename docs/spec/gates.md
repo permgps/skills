@@ -186,6 +186,29 @@ and becomes a second opinion on work it has already seen.
   and never stopped: each fix gave a fresh reader new text to question, and the
   plan phase ran twelve hours. The round budget does not replace the first rule
   — one finding failing a third time still stops the run long before sixty.
+- G3 also stops when its findings stop halving. The helper counts each saved
+  round's open findings from the reader returns in `plan-reads/` — unit
+  `finding` verdicts plus distinct `CD-N` ids — and from round 5 compares the
+  last round with the round four recorded rounds earlier. More than half is
+  `stalled`, and the run stops on the round budget's question, in every mode:
+  continue, which restarts the comparison so it can fire again four rounds
+  later; the build now, with G3 left `failed` and its open findings quoted in
+  the отчёт's *What is left*; or stop the run. Reaching the sixtieth round in
+  the same round is one question naming both reasons. A run's plan gate ran
+  twenty-four rounds overnight with findings falling 147, 102, 66, 66, 57, 40,
+  46 and then creeping to seven, every one new: neither rule above could stop
+  it before sixty, and the stall check would have asked at round 7.
+- Every other loop that can repeat is bounded, and G1 and G2 deliberately have
+  no stall check:
+
+  | Loop | Bound |
+  |---|---|
+  | G1, G2 rounds | the third-time rule and the 60-round budget. No stall check: their readers return no unit verdicts to count, and their rounds cost about a twentieth of G3's in the run that motivated the check (G2: eleven rounds, about 35 million tokens; G3: about 730 million) |
+  | G3 rounds | the third-time rule, the stall check, and the 60-round budget |
+  | A G3 return sent back for its missing units | twice per таск per round; a unit still unjudged after the third return is a finding of that round |
+  | An executor's refused return | sent back once; a second refusal is an incomplete таск that goes to repair |
+  | Repair | two attempts per root finding, the global repair budget, and a strategy review after a batch that closed nothing; only the user's words raise the limit |
+  | Polish | retired: the dial value is kept as written and read by nothing |
 - A gate is never "passed with notes". Findings are either acted on, or recorded
   as an explicit deferral against a requirement id, which itself changes that
   requirement's status.

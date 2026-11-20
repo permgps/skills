@@ -916,7 +916,27 @@ exit codes.
   requests everything, whatever the baseline says.
   - Exit 0: covered. Exit 1: incomplete or malformed facts markers. Exit 2: bad arguments, an unreadable
     return file, or as above.
-  - Canonical module: `tools/runtime/plan-units.mts`, for all three commands.
+- `--plan-trend [--continue]` counts each saved G3 round's open findings from
+  the returns in the run directory's `plan-reads/`: files named
+  `r<round>-<NN>.md` or `r<round>-consistency.md`, each with an optional
+  `-<k>` re-send suffix; every other name is ignored. A round's count is its
+  unit `finding` verdict lines plus the distinct `CD-N` ids of its consistency
+  returns. A round is `unknown` when one of its returns carries no verdict line,
+  or when it has task returns and no consistency return. It reports
+  `{ result: "trend", verdict, rounds: [{ round, findings, files, cause? }], round?, findings?, compared?, trendFrom?, budgetReached, cause? }`.
+  `verdict` is `none` (no round saved), `unknown` (the last round), `clean`
+  (zero findings), `too-early` (before round 5, before four earlier counted
+  rounds, or a compared round before `trendFrom`), `converging`, or `stalled`
+  (more than half the findings of `compared`, the round four recorded rounds
+  earlier, or the nearest counted one before it). `budgetReached` is true at
+  round 60 and every sixtieth after it. A stall logs WARN `plan-units.stall`
+  once. `--continue` writes `{ trendFrom: <last round> }` to
+  `plan-reads/trend.json` and reports `result: "continued"` with the trend
+  recomputed from there. `--plan-units --record` adds the same object as
+  `trend`.
+  - Exit 0: any verdict. Exit 2: an unreadable `plan-reads/` or return file,
+    `--continue` with no saved round, or as above.
+  - Canonical module: `tools/runtime/plan-units.mts`, for all four commands.
 - `--openspec-index` reads the project's OpenSpec tree and reports
   `{ present, anchor, capabilities: [{ capability, path, requirements: [{ name, scenarios }] }],
   changes: [{ name, maestroRun }], archived: [{ folder, change }], incomplete, reasons, unreadable }`

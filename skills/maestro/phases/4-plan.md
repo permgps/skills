@@ -425,7 +425,9 @@ wide as the host allows.
 `plan-reads/r<round>-<NN>.md` and run
 `node .maestro/sync.mts --plan-coverage <NN> <that file>`. It names the units the
 return skipped, invented or judged twice. An incomplete return goes back to a
-fresh reader for its missing units only, in the same round. Save that return
+fresh reader for its missing units only, in the same round, at most twice per
+таск: a unit still unjudged after the third return is a finding of this round,
+because no reader could say it is buildable. Save that return
 beside the first as `plan-reads/r<round>-<NN>-2.md`, then `-3`, and run
 `--plan-coverage <NN>` with every return file of that таск in this round, first
 one first: the units are covered together, and a unit judged in two returns is
@@ -450,6 +452,16 @@ for verdicts on its changed units only. It is still handed the whole task file,
 because a rewritten unit can contradict one that did not move, and such a
 contradiction is reported on the changed unit. Log INFO `round` with
 `{ round, readers, requestedUnits, findings }` once per round.
+
+**The record says whether the gate still converges.** `--plan-units --record`
+carries `trend`: each saved round's open findings, counted from the returns in
+`plan-reads/` (unit `finding` verdicts plus distinct `CD-N` ids), and a
+`verdict`. Read it after every record; `node .maestro/sync.mts --plan-trend`
+prints the same thing without recording. `stalled` means that from round 5 on
+this round has more than half the open findings of the round four recorded
+rounds earlier; act on it as *Gates* below says. `unknown` names the return it
+could not count; finish that return's coverage before the next round.
+`converging`, `too-early` and `clean` change nothing here.
 
 The reader checks ownership and feasibility: **a task requiring a visible
 viewer takeover, a missing headless prerequisite, or work another task owns is
@@ -515,6 +527,12 @@ one thing.** Here, before any executor sees it:
 Then record them in the G3 entry of the run state, one line per failed round as
 *Gates* below says — an empty list is a real answer, and a gate passed while
 carrying findings is not passed.
+
+**Why a stall stop.** A later прогон ran G3 for twenty-four rounds overnight.
+Its findings fell 147, 102, 66, 66, 57, 40, 46 and then crept down to seven,
+every one new, so the third-time rule never fired and only the sixty-round
+budget could have. The readers and the writer spent about 730 million tokens
+in that phase. The stall check would have asked at round 7.
 
 **Why units, rewrites and one home for a fact.** A прогон ran G3 for sixty-one
 rounds. Its first round found 244 things, and the tail never ended: in the last
@@ -705,6 +723,20 @@ itself.
   with G3 left `failed` and those findings quoted in the отчёт's *What is left*;
   or stop the прогон here. Findings that change every round are what this
   budget is for; one finding failing a third time still stops the прогон first.
+- **G3 also stops when its findings stop halving.** When `trend.verdict` is
+  `stalled` — from round 5, more than half the open findings of the round four
+  recorded rounds earlier — the tool has logged WARN `stall` once. Stop on a
+  question, in every mode, `full` included: `awaiting.kind` `answer`, the note
+  naming G3, the open-finding count and the two counts compared. Show that
+  round's open findings with three answers: **continue** — run
+  `node .maestro/sync.mts --plan-trend --continue`, which restarts the check so
+  it can fire again four rounds later, then start the next round; **the build
+  now**, with G3 left `failed` and those findings quoted in the отчёт's *What
+  is left*, as the round budget's second answer is; or **stop the прогон
+  here**. When `trend.budgetReached` is true as well, ask once and name both
+  reasons. Close the round's `findings` line with `— stalled`, so the reason
+  survives a compaction. The stop asks the user whether a plateau is worth
+  more rounds; it never passes G3.
 - **G3 is never passed with notes.** A finding is acted on, or recorded as an
   explicit deferral against a requirement id — which is itself a status change,
   and one only the user can make.
@@ -716,7 +748,7 @@ itself.
 | `.maestro/<dir>/interfaces.md` | written once, the boundaries derived from the spec |
 | `.maestro/<dir>/shared.md` | every fact two or more таски need, once, as `### F-<n>`; absent when none is shared |
 | `.maestro/<dir>/tasks/units.json` | the unit, frame, fact and `interfaces.md` hashes `--plan-units --record` took after the last covered round |
-| `.maestro/<dir>/plan-reads/` | each G3 reader return of each round, as `r<round>-<NN>.md` or `r<round>-consistency.md` |
+| `.maestro/<dir>/plan-reads/` | each G3 reader return of each round, as `r<round>-<NN>.md` or `r<round>-consistency.md`, and `trend.json` once the user answers a stall with "continue" |
 | `.maestro/<dir>/tasks/NN-<slug>.md` | one file per таск, each self-sufficient |
 | `.maestro/state.js` | `tasks[]` filled whole — ids, `requirementIds`, `blockedBy`, `wave`, `zone`, `estimatedLines`, counters at zero; `G3` recorded as passed |
 

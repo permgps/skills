@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { metadataVersion } from '../../skills/maestro/tools/runtime/update-check.mts';
 import { closingSubject } from '../../skills/maestro/tools/runtime/history.mts';
-import { FACTS_END, FACTS_START, VERDICT_LINE } from '../../skills/maestro/tools/runtime/plan-units.mts';
+import { FACTS_END, FACTS_START, STALL_FROM_ROUND, VERDICT_LINE } from '../../skills/maestro/tools/runtime/plan-units.mts';
 
 import {
   BRIEFING_ANCHORS,
@@ -30,6 +30,9 @@ import {
   RESUME_ANCHORS,
   ROUND_ANCHORS,
   PLAN_UNIT_ANCHORS,
+  STALL_ANCHORS,
+  STALL_RATIO_WORD,
+  STALL_WINDOW_WORD,
   GATE_ROUND_BUDGET,
   GATE_ROUND_PHRASE,
   textAfterHandoff,
@@ -1792,6 +1795,41 @@ test('the specification and the README state the same round budget as the bundle
   for (const file of ['../../docs/spec/gates.md', '../../README.md']) {
     const body = (await readFile(fileURLToPath(new URL(file, import.meta.url)), 'utf8')).replace(/\s+/g, ' ');
     assert.ok(body.includes(phrase), `${file} does not state "${phrase}"; the bundle's round budget is ${GATE_ROUND_BUDGET}`);
+  }
+});
+
+// --- G3 stops when its findings stop halving -------------------------------------
+
+test('every stall anchor is in the shipped bundle, and the stall constants have words', async () => {
+  assert.ok(STALL_ANCHORS.length > 0, 'STALL_ANCHORS holds no literal');
+  assert.doesNotMatch(STALL_WINDOW_WORD, /\d/, 'add the new STALL_WINDOW to NUMBER_WORDS and reword the phase');
+  assert.doesNotMatch(STALL_RATIO_WORD, /\d/, 'add the new STALL_RATIO to RATIO_WORDS and reword the phase');
+  await withShippedCopy(async copy => {
+    for (const anchor of STALL_ANCHORS) {
+      const body = await readFile(path.join(copy, anchor.file), 'utf8');
+      assert.ok(body.replace(/\s+/g, ' ').includes(anchor.literal), `${anchor.file}: ${anchor.literal}`);
+    }
+    assert.deepEqual((await checkBundle(copy)).filter(v => v.check === 'stall'), []);
+  });
+});
+
+for (const anchor of STALL_ANCHORS) {
+  test(`${anchor.file} losing "${anchor.literal}" is the one stall finding, named on that file`, async () => {
+    await withShippedCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy)).filter(v => v.check === 'stall');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
+      assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}
+
+test('the specification states the same stall rule as the helper', async () => {
+  const body = (await readFile(fileURLToPath(new URL('../../docs/spec/gates.md', import.meta.url)), 'utf8')).replace(/\s+/g, ' ');
+  for (const phrase of [`from round ${STALL_FROM_ROUND}`, `the round ${STALL_WINDOW_WORD} recorded rounds earlier`, `More than ${STALL_RATIO_WORD} is \`stalled\``]) {
+    assert.ok(body.includes(phrase), `docs/spec/gates.md does not state "${phrase}"`);
   }
 });
 

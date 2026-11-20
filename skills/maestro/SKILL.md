@@ -459,11 +459,11 @@ When a gate fails, open [`references/failure-modes.md`](references/failure-modes
 excuses and red flags. It is read at the failure and closed again; nothing in it is a rule, and keeping
 it in context is how a catalogue turns into one.
 
-A failed gate returns control to the phase it follows, which runs again with the gate's findings as input.
-A gate may fail twice on the same finding; on the third failure the run stops and reports what cannot be
-satisfied rather than looping. A stop that asks nothing writes `interruptedAt`, never with `awaiting`.
+A failed gate reruns the phase it follows with its findings; one finding failing a third time stops the
+run, reporting what cannot be satisfied. A stop that asks nothing writes `interruptedAt`, never `awaiting`.
 G1–G3 run at most 60 rounds, whatever each one found: a failed round appends one line, opening with its
-number, to the gate's `findings`; at the sixtieth the run stops on a question its phase file words.
+number, to the gate's `findings`; at the sixtieth the run stops on a question its phase file words, and
+G3 also stops on that question when its findings stop halving (`trend` `stalled`), in every mode.
 **A gate is never passed with notes** — findings are acted on, or recorded as an explicit deferral
 against a requirement id, which itself changes that requirement's status.
 

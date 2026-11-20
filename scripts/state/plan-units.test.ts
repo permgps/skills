@@ -21,7 +21,17 @@ import {
   renderFactsSection,
   restatedPassages,
   withFactsSection,
+  countRound,
+  countRounds,
+  roundTrend,
+  RETURN_FILE,
+  ROUND_BUDGET,
+  STALL_FROM_ROUND,
+  STALL_RATIO,
+  STALL_WINDOW,
   type Baseline,
+  type RoundCount,
+  type RoundReturn,
 } from '../../skills/maestro/tools/runtime/plan-units.mts';
 
 const TASK = [
@@ -222,4 +232,126 @@ test('the Seams table yields each seam with the таски its producer and cons
     { seam: 'icons.css', tasks: ['02', '03', '04', '12'] },
   ]);
   assert.deepEqual(parseSeams('no table'), []);
+});
+
+// --- the round trend --------------------------------------------------------
+
+/** The counts `--plan-trend` read from the leadsfactory прогон's returns, round 1 to 24. */
+const LEADSFACTORY = [147, 102, 66, 66, 57, 40, 46, 43, 38, 42, 40, 25, 22, 25, 13, 11, 12, 9, 8, 9, 10, 9, 10, 7];
+
+/** One task reader's return with `findings` unit findings and one ok, and a consistency return with `defects` CD ids. */
+function roundFiles(round: number, findings: number, defects = 0, readers = 2): RoundReturn[] {
+  const files: RoundReturn[] = [];
+  for (let reader = 1; reader <= readers; reader += 1) {
+    const share = reader === 1 ? findings - Math.floor(findings / readers) * (readers - 1) : Math.floor(findings / readers);
+    const lines = Array.from({ length: share }, (_, n) => `U${n + 1}: finding — a contradiction\n  «quoted» against «quoted»`);
+    files.push({ name: `r${round}-${String(reader).padStart(2, '0')}.md`, text: [...lines, `U${share + 1}: ok`].join('\n') });
+  }
+  const defectLines = Array.from({ length: defects }, (_, n) => `  CD-${n + 1} — two таски write one file.`);
+  files.push({ name: `r${round}-consistency.md`, text: [`T01: ${defects ? 'finding' : 'ok'}`, ...defectLines, 'T02: ok'].join('\n') });
+  return files;
+}
+
+const series = (counts: readonly number[]): RoundCount[] =>
+  countRounds(counts.flatMap((findings, at) => roundFiles(at + 1, findings)));
+
+test('a round counts unit findings across every reader plus distinct CD ids of its consistency return', () => {
+  const files = roundFiles(3, 5, 2);
+  // The same defect named twice, once in a re-send, is one defect.
+  files.push({ name: 'r3-consistency-2.md', text: 'seam `GET /x`: finding — CD-2\n  CD-2 — again.' });
+  files.push({ name: 'r3-01-2.md', text: 'U7: finding — an undefined term\nU8: ok' });
+  assert.deepEqual(countRound(3, files), { round: 3, findings: 5 + 1 + 2, files: 5 });
+});
+
+test('a second finding under the same unit verdict, and a T or seam finding line, are not counted twice', () => {
+  const text = 'U13: finding — a contradiction\n  finding — an undefined term\nT01: finding — CD-1\n  CD-1 — x';
+  const count = countRound(1, [{ name: 'r1-09.md', text: 'U13: finding — a\n  finding — b\nU14: ok' }, { name: 'r1-consistency.md', text }]);
+  assert.equal(count.findings, 2, 'one unit finding plus one defect');
+});
+
+test('a return with no verdict line, or task returns without a consistency return, make the round unknown', () => {
+  const blank = countRound(2, [{ name: 'r2-01.md', text: 'I could not read the file.' }, { name: 'r2-consistency.md', text: 'T01: ok' }]);
+  assert.equal(blank.findings, 'unknown');
+  assert.match(blank.cause!, /r2-01\.md carries no verdict line/);
+  const lone = countRound(2, [{ name: 'r2-01.md', text: 'U1: ok' }]);
+  assert.equal(lone.findings, 'unknown');
+  assert.match(lone.cause!, /without a consistency return/);
+  const consistencyOnly = countRound(2, [{ name: 'r2-consistency.md', text: 'T01: ok' }]);
+  assert.equal(consistencyOnly.findings, 0, 'a consistency reading alone is a counted round');
+});
+
+test('files that are not reader returns are ignored, and rounds come out in number order', () => {
+  const files = [...roundFiles(10, 3), ...roundFiles(9, 4),
+    { name: 'trend.json', text: '{"trendFrom":9}' }, { name: 'r1-notes.md', text: 'U1: finding' }, { name: 'bare', text: '' }];
+  assert.deepEqual(countRounds(files).map(round => [round.round, round.findings]), [[9, 4], [10, 3]]);
+});
+
+test('the leadsfactory series stalls first at round 7, and not before', () => {
+  const rounds = series(LEADSFACTORY);
+  const verdicts = LEADSFACTORY.map((_, at) => roundTrend(rounds.slice(0, at + 1)).verdict);
+  assert.deepEqual(verdicts.slice(0, 7), ['too-early', 'too-early', 'too-early', 'too-early', 'converging', 'converging', 'stalled']);
+  const seventh = roundTrend(rounds.slice(0, 7));
+  assert.deepEqual(seventh.compared, { round: 3, findings: 66 });
+  assert.equal(seventh.findings, 46);
+  assert.equal(seventh.budgetReached, false);
+});
+
+test('a series that halves every four rounds never stalls, and a round at exactly half converges', () => {
+  const halving = [160, 120, 90, 70, 80, 60, 45, 35, 40, 30, 22, 17, 20];
+  const rounds = series(halving);
+  for (let at = 0; at < halving.length; at += 1) assert.notEqual(roundTrend(rounds.slice(0, at + 1)).verdict, 'stalled', `round ${at + 1}`);
+  assert.equal(roundTrend(series([10, 9, 9, 9, 5])).verdict, 'converging', 'five is exactly half of ten');
+  assert.equal(roundTrend(series([10, 9, 9, 9, 6])).verdict, 'stalled');
+});
+
+test('rounds below the fifth are too early, a clean round is clean, and no round is none', () => {
+  assert.equal(roundTrend(series([5, 5, 5, 5])).verdict, 'too-early');
+  assert.equal(roundTrend(series([50, 40, 30, 20, 10, 0])).verdict, 'clean');
+  assert.deepEqual(roundTrend([]), { verdict: 'none', rounds: [], budgetReached: false });
+});
+
+test('an unknown last round gives no verdict, and an unknown compared round falls back to the nearest counted one', () => {
+  const unknownLast = [...series([40, 30, 20, 10]), { round: 5, findings: 'unknown' as const, files: 1, cause: 'r5-01.md carries no verdict line' }];
+  const last = roundTrend(unknownLast);
+  assert.equal(last.verdict, 'unknown');
+  assert.equal(last.cause, 'r5-01.md carries no verdict line');
+  const rounds: RoundCount[] = [{ round: 1, findings: 40, files: 2 }, { round: 2, findings: 'unknown', files: 1 },
+    { round: 3, findings: 30, files: 2 }, { round: 4, findings: 25, files: 2 }, { round: 5, findings: 22, files: 2 }, { round: 6, findings: 21, files: 2 }];
+  assert.deepEqual(roundTrend(rounds).compared, { round: 1, findings: 40 }, 'round 2 is unknown, so round 6 is compared with round 1');
+});
+
+test('after a continue at round 7, rounds 8 to 10 are too early and round 11 is compared with round 7', () => {
+  const rounds = series(LEADSFACTORY);
+  for (const round of [8, 9, 10]) assert.equal(roundTrend(rounds.slice(0, round), 7).verdict, 'too-early', `round ${round}`);
+  const eleventh = roundTrend(rounds.slice(0, 11), 7);
+  assert.deepEqual(eleventh.compared, { round: 7, findings: 46 });
+  assert.equal(eleventh.verdict, 'stalled', '40 is more than half of 46');
+  assert.equal(eleventh.trendFrom, 7);
+});
+
+test('a gap in round numbers compares with the fourth earlier recorded round, not round number minus four', () => {
+  const rounds = countRounds([...roundFiles(1, 100), ...roundFiles(2, 90), ...roundFiles(4, 80), ...roundFiles(5, 70), ...roundFiles(6, 60)]);
+  assert.deepEqual(roundTrend(rounds).compared, { round: 1, findings: 100 });
+  assert.equal(roundTrend(rounds).verdict, 'stalled');
+});
+
+test('the sixtieth round names the round budget beside the stall, and the budget recurs every sixtieth round', () => {
+  const sixty = series(Array.from({ length: 60 }, () => 9));
+  assert.equal(roundTrend(sixty).budgetReached, true);
+  assert.equal(roundTrend(sixty.slice(0, 59)).budgetReached, false);
+  assert.equal(roundTrend(series(Array.from({ length: 120 }, () => 9))).budgetReached, true);
+  assert.equal(ROUND_BUDGET, 60);
+  assert.deepEqual([STALL_FROM_ROUND, STALL_WINDOW, STALL_RATIO], [5, 4, 0.5]);
+});
+
+test('counting a 200 KB adversarial return stays fast', () => {
+  const long = `${'U1: finding '.repeat(17_000)}\n${'x'.repeat(200_000)}\n${'CD-'.repeat(60_000)}`;
+  const started = performance.now();
+  countRound(1, [{ name: 'r1-01.md', text: long }, { name: 'r1-consistency.md', text: `T01: ok\n${'CD-1 '.repeat(40_000)}` }]);
+  assert.ok(performance.now() - started < 200, 'the counters scan each line once');
+});
+
+test('the return-file pattern accepts every name the plan phase saves and nothing else', () => {
+  for (const name of ['r1-01.md', 'r24-14.md', 'r3-01-2.md', 'r16-consistency.md', 'r16-consistency-2.md']) assert.match(name, RETURN_FILE, name);
+  for (const name of ['r1-1.md', 'r-01.md', 'r1-consistency.txt', 'r1-notes.md', 'units.json', 'r1-01.md.bak']) assert.doesNotMatch(name, RETURN_FILE, name);
 });

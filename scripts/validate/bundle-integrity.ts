@@ -24,7 +24,7 @@ import { formatViolation, type Violation } from '../shared/violation.ts';
 // exactly the field the прогон reads to say a newer Maestro is out.
 import { metadataVersion } from '../../skills/maestro/tools/runtime/update-check.mts';
 import { closingSubject } from '../../skills/maestro/tools/runtime/history.mts';
-import { FACTS_START } from '../../skills/maestro/tools/runtime/plan-units.mts';
+import { FACTS_START, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW } from '../../skills/maestro/tools/runtime/plan-units.mts';
 import { KNOWN_MEMORY_FILES } from '../memory/markers.ts';
 import { PROGRESS_FILE } from '../memory/progress.ts';
 
@@ -1223,6 +1223,35 @@ export const ROUND_ANCHORS: readonly Anchor[] = [
     why: 'G3 sends the plan back, and a plan gate is where sixty rounds once ran without a stop' },
 ];
 
+/** The words the bundle uses for the stall constants; a constant with no word here fails the anchors' own test. */
+const NUMBER_WORDS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
+const RATIO_WORDS: Readonly<Record<number, string>> = { 0.5: 'half', 0.25: 'a quarter' };
+export const STALL_WINDOW_WORD = NUMBER_WORDS[STALL_WINDOW] ?? `${STALL_WINDOW}`;
+export const STALL_RATIO_WORD = RATIO_WORDS[STALL_RATIO] ?? `${STALL_RATIO}`;
+
+/**
+ * The stall stop as the plan phase states it, built from the runtime's own
+ * constants, so the phase text and `--plan-trend` cannot disagree on when G3
+ * stops converging.
+ *
+ * A plan gate ran twenty-four rounds overnight with findings falling slowly and
+ * never to zero; the third-time rule could not see findings that were new each
+ * round. The check lives in the helper, but only the phase tells the
+ * orchestrator to read it and to ask, and only `SKILL.md` survives a compaction.
+ */
+export const STALL_ANCHORS: readonly Anchor[] = [
+  { file: 'phases/4-plan.md', literal: '`--plan-units --record` carries `trend`',
+    why: 'the record is the one call the orchestrator makes every covered round; a phase that forgets the trend never sees a stall' },
+  { file: 'phases/4-plan.md', literal: `from round ${STALL_FROM_ROUND}, more than ${STALL_RATIO_WORD} the open findings of the round ${STALL_WINDOW_WORD} recorded rounds earlier`,
+    why: 'the phase states the rule the helper computes; a different number here is a different rule than the one that fires' },
+  { file: 'phases/4-plan.md', literal: 'node .maestro/sync.mts --plan-trend --continue',
+    why: 'without the continue command the next round stalls again at once, and the user is asked the same question every round' },
+  { file: 'phases/4-plan.md', literal: 'in every mode, `full` included',
+    why: 'an autonomous run is the one that burns a night; exempting full exempts the case the stop was written for' },
+  { file: 'SKILL.md', literal: 'G3 also stops on that question when its findings stop halving',
+    why: 'the resident rule is what a прогон re-reads after a compaction, and a stall is a long-run event' },
+];
+
 /**
  * The literal text that makes a G3 reader an enumeration rather than a sample.
  *
@@ -1746,6 +1775,7 @@ export async function checkBundle(
   if (byFile.has('phases/4-plan.md')) {
     for (const v of missingAnchors(byFile, ROUND_ANCHORS, 'rounds')) add(v.check, v.file, v.line, v.message);
     for (const v of missingAnchors(byFile, PLAN_UNIT_ANCHORS, 'units')) add(v.check, v.file, v.line, v.message);
+    for (const v of missingAnchors(byFile, STALL_ANCHORS, 'stall')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- commits a later session can trace ---------------------------------------

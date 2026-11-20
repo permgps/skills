@@ -131,7 +131,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
     process.stdout.write(JSON.stringify(outcome.result) + '\n');
     return outcome.code;
   }
-  if (['--plan-units', '--plan-render', '--plan-coverage'].includes(args[0] ?? '')) {
+  if (['--plan-units', '--plan-render', '--plan-coverage', '--plan-trend'].includes(args[0] ?? '')) {
     const outcome = await planUnitsCommand(args, RUN_DIR);
     process.stdout.write(JSON.stringify(outcome.result) + '\n');
     return outcome.code;

@@ -20,6 +20,7 @@ project that was built, not with Maestro.
 │   ├── tasks/NN-<slug>.md
 │   ├── tasks/units.json
 │   ├── plan-reads/r<round>-<NN>.md
+│   ├── plan-reads/trend.json
 │   ├── tasks/NN-<slug>-handoff.md
 │   ├── reviews/NN-<slug>.md
 │   ├── reviews/standards.md
@@ -122,7 +123,8 @@ actually built.
 | `shared.md` | plan | the plan, through `--plan-render` into each citing task file | no |
 | `tasks/NN-<slug>.md` | plan | build, review, G3 | no |
 | `tasks/units.json` | plan | the plan, through `--plan-units` and `--plan-coverage` | yes, rewritten whole by `--plan-units --record` after each covered round |
-| `plan-reads/r<round>-<NN>.md` | plan | the plan, through `--plan-coverage` | no |
+| `plan-reads/r<round>-<NN>.md` | plan | the plan, through `--plan-coverage` and `--plan-trend` | no |
+| `plan-reads/trend.json` | plan | the plan, through `--plan-trend` and `--plan-units --record` | yes, rewritten whole by `--plan-trend --continue` when the user answers a G3 stall with "continue" |
 | `tasks/NN-<slug>-handoff.md` | build | build, review | no |
 | `reviews/NN-<slug>.md` | review | repair, acceptance | append-only |
 | `reviews/standards.md` | review | acceptance, memory | no, written once per прогон |
@@ -154,7 +156,8 @@ are handed. The section is generated and never edited by hand. `tasks/units.json
 is the hash of every unit, each task file's text outside its units, every fact and `interfaces.md` after the last G3 round
 whose reader returns were all covered, so the next round asks only about what
 changed. `plan-reads/` keeps each reader return as it came back, which is what
-`--plan-coverage` checks. See [`phases.md`](phases.md) › *Task Granularity*.
+`--plan-coverage` checks and what `--plan-trend` counts; `plan-reads/trend.json`
+holds only the round the user last answered a stall with "continue". See [`phases.md`](phases.md) › *Task Granularity*.
 
 The review phase is **not** among its readers. A review judges one таск against
 the task file its executor was handed and the boundaries in `interfaces.md`;

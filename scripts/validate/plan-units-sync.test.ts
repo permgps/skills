@@ -357,3 +357,82 @@ test('no readable state.js exits 2 and names the fix', async () => {
     assert.match(String(outcome['error']), /publish the state first/);
   } finally { await target.dispose(); }
 });
+
+/** Saves one round's returns as the plan phase does: one task reader with `findings` unit findings, and the consistency reader. */
+async function saveRound(target: Project, round: number, findings: number): Promise<void> {
+  await mkdir(path.join(target.plan, 'plan-reads'), { recursive: true });
+  const lines = Array.from({ length: findings }, (_, n) => `U${n + 1}: finding — a contradiction`);
+  await target.write(`plan-reads/r${round}-02.md`, [...lines, `U${findings + 1}: ok`].join('\n'));
+  await target.write(`plan-reads/r${round}-consistency.md`, 'T02: ok\nT03: ok\n');
+}
+
+test('--plan-trend before any round reports none and writes nothing', async () => {
+  const target = await project();
+  try {
+    const trend = target.run('--plan-trend');
+    assert.equal(trend.code, 0);
+    assert.equal(trend['result'], 'trend');
+    assert.equal(trend['verdict'], 'none');
+    assert.match(trend.stderr, /INFO \[plan-units\.trend\] round trend/);
+    assert.deepEqual(await readdir(target.plan).then(names => names.includes('plan-reads')), false);
+    assert.equal(target.run('--plan-trend', '--continue').code, 2, 'nothing to continue from');
+  } finally { await target.dispose(); }
+});
+
+test('a stall, the user\'s continue, and a stall again four rounds later, walked through the helper', async () => {
+  const target = await project();
+  try {
+    for (const [at, findings] of [147, 102, 66, 66, 57, 40, 46].entries()) await saveRound(target, at + 1, findings);
+    const stalled = target.run('--plan-trend');
+    assert.equal(stalled.code, 0, 'a stall is a verdict, not a failure of the command');
+    assert.equal(stalled['verdict'], 'stalled');
+    assert.deepEqual(stalled['compared'], { round: 3, findings: 66 });
+    assert.match(stalled.stderr, /WARN \[plan-units\.stall\] G3 stopped converging/);
+
+    const continued = target.run('--plan-trend', '--continue');
+    assert.equal(continued.code, 0);
+    assert.equal(continued['result'], 'continued');
+    assert.equal(continued['verdict'], 'too-early');
+    assert.deepEqual(JSON.parse(await target.read('plan-reads/trend.json')), { trendFrom: 7 });
+    assert.doesNotMatch(continued.stderr, /WARN \[plan-units\.stall\]/);
+
+    for (const [at, findings] of [43, 38, 42].entries()) {
+      await saveRound(target, 8 + at, findings);
+      assert.equal(target.run('--plan-trend')['verdict'], 'too-early', `round ${8 + at}`);
+    }
+    await saveRound(target, 11, 40);
+    const again = target.run('--plan-trend');
+    assert.equal(again['verdict'], 'stalled');
+    assert.deepEqual(again['compared'], { round: 7, findings: 46 });
+    assert.equal(again['trendFrom'], 7);
+  } finally { await target.dispose(); }
+});
+
+test('--plan-units --record carries the trend of the round it records, and --plan-units alone does not', async () => {
+  const target = await project();
+  try {
+    target.run('--plan-render');
+    for (const [at, findings] of [20, 10, 8, 5, 4].entries()) await saveRound(target, at + 1, findings);
+    const recorded = target.run('--plan-units', '--record');
+    assert.equal(recorded.code, 0);
+    assert.equal(recorded['recorded'], true);
+    assert.equal((recorded['trend'] as { verdict: string }).verdict, 'converging');
+    assert.equal('trend' in target.run('--plan-units'), false);
+  } finally { await target.dispose(); }
+});
+
+test('a round with a return that carries no verdict is unknown, and a trend.json that is not a round is ignored', async () => {
+  const target = await project();
+  try {
+    for (const [at, findings] of [20, 18, 17, 16].entries()) await saveRound(target, at + 1, findings);
+    await mkdir(path.join(target.plan, 'plan-reads'), { recursive: true });
+    await target.write('plan-reads/r5-02.md', 'The file was too long to read.\n');
+    await target.write('plan-reads/r5-consistency.md', 'T02: ok\n');
+    await target.write('plan-reads/trend.json', '{"trendFrom":"seven"}');
+    const unknown = target.run('--plan-trend');
+    assert.equal(unknown['verdict'], 'unknown');
+    assert.match(String(unknown['cause']), /r5-02\.md carries no verdict line/);
+    assert.equal('trendFrom' in unknown, false);
+    assert.match(unknown.stderr, /WARN \[plan-units\.trend\] trend\.json carries no positive integer trendFrom/);
+  } finally { await target.dispose(); }
+});

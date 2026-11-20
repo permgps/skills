@@ -19,6 +19,14 @@
 // decides (decision D1). `--plan-units --record` and `--plan-render` write,
 // and only inside the run directory's `tasks/`.
 //
+// `--plan-trend` counts each round's findings from the saved returns in
+// `plan-reads/` and says whether the gate has stopped converging. A later
+// прогон ran G3 for twenty-four rounds overnight: findings fell 147, 99, 66,
+// 63, 56, 39, 46 … and never reached zero, each one new, so the "same finding
+// a third time" stop never fired and only the sixty-round budget could. The
+// stall verdict is computed here, not judged by the orchestrator, because a
+// rule kept only in prose is a rule a long night forgets.
+//
 // Contract: docs/spec/phases.md, section "Task Granularity";
 // docs/spec/state-contract.md, `--plan-units`, `--plan-render`, `--plan-coverage`.
 
@@ -44,6 +52,19 @@ export const FACTS_NOTICE = 'Generated from `shared.md` by `node .maestro/sync.m
 export const RESTATED_MIN = 160;
 export const SEAMS_HEADER = '| Seam | Producer task | Consumer tasks | Integration owner | Integration check |';
 export const BASELINE_FILE = 'units.json';
+/** The trend's own state inside `plan-reads/`: the round the user last answered "continue" at. */
+export const TREND_FILE = 'trend.json';
+/** The first round whose findings are compared with an earlier round's. */
+export const STALL_FROM_ROUND = 5;
+/** How many recorded rounds back the comparison looks. */
+export const STALL_WINDOW = 4;
+/** A round stalls when its findings exceed this share of the compared round's. */
+export const STALL_RATIO = 0.5;
+/** The gate's round budget, restated here so the trend can name both stops in one question. */
+export const ROUND_BUDGET = 60;
+/** A saved return: `r<round>-<NN>.md`, `r<round>-consistency.md`, each with an optional `-<k>` re-send suffix. */
+export const RETURN_FILE = /^r(\d{1,4})-(\d\d|consistency)(?:-(\d{1,3}))?\.md$/;
+const DEFECT_ID = /\bCD-(\d{1,4})\b/g;
 const TASK_FILE = /^(\d\d)-.+\.md$/;
 const HEADING = /^#{1,6}\s/;
 const FACT_ID = /\bF-\d+\b/g;
@@ -284,6 +305,154 @@ export function checkCoverage(requested: readonly string[], returnText: string):
   };
 }
 
+// --- the round trend ----------------------------------------------------------
+
+export interface RoundReturn { name: string; text: string }
+export interface RoundCount { round: number; findings: number | 'unknown'; files: number; cause?: string }
+export type TrendVerdict = 'none' | 'too-early' | 'converging' | 'stalled' | 'clean' | 'unknown';
+export interface Trend {
+  verdict: TrendVerdict;
+  rounds: RoundCount[];
+  round?: number;
+  findings?: number | 'unknown';
+  compared?: { round: number; findings: number };
+  trendFrom?: number;
+  budgetReached: boolean;
+  cause?: string;
+}
+
+/**
+ * One round's open findings: unit verdicts that read `finding` in the task
+ * readers' returns, plus the distinct `CD-N` ids of its consistency returns.
+ * Re-sends (`-2`, `-3`) are summed with the first return, as coverage reads them.
+ *
+ * Blind spot: the count cannot tell whether every requested unit was judged —
+ * that is `--plan-coverage`'s question, asked before a round is recorded. It
+ * reports `unknown` only for what it can see: a return with no verdict line,
+ * or task returns with no consistency return beside them, since a round that
+ * sends any task reader always sends the consistency reader too.
+ */
+export function countRound(round: number, returns: readonly RoundReturn[]): RoundCount {
+  let findings = 0;
+  let consistency = 0;
+  let readers = 0;
+  const defects = new Set<string>();
+  for (const { name, text } of returns) {
+    const isConsistency = name.match(RETURN_FILE)?.[2] === 'consistency';
+    const verdicts = text.split('\n').map(line => line.match(VERDICT_LINE)).filter(match => match !== null);
+    if (verdicts.length === 0) {
+      return { round, findings: 'unknown', files: returns.length, cause: `${name} carries no verdict line` };
+    }
+    if (isConsistency) {
+      consistency += 1;
+      for (const match of text.matchAll(DEFECT_ID)) defects.add(match[1]!);
+      continue;
+    }
+    readers += 1;
+    findings += verdicts.filter(match => match[2] === 'finding' && match[1]!.startsWith('U')).length;
+  }
+  if (readers > 0 && consistency === 0) {
+    return { round, findings: 'unknown', files: returns.length, cause: 'task returns without a consistency return' };
+  }
+  return { round, findings: findings + defects.size, files: returns.length };
+}
+
+/** Every recorded round's count, in round order, from the file names and texts of `plan-reads/`. */
+export function countRounds(files: readonly RoundReturn[]): RoundCount[] {
+  const byRound = new Map<number, RoundReturn[]>();
+  for (const file of files) {
+    const match = file.name.match(RETURN_FILE);
+    if (!match) continue;
+    const round = Number(match[1]);
+    if (!byRound.has(round)) byRound.set(round, []);
+    byRound.get(round)!.push(file);
+  }
+  return [...byRound].sort(([a], [b]) => a - b).map(([round, returns]) =>
+    countRound(round, returns.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))));
+}
+
+/**
+ * Whether the last recorded round still converges. From round
+ * `STALL_FROM_ROUND`, its findings are compared with those of the round
+ * `STALL_WINDOW` recorded rounds earlier — the nearest earlier counted round
+ * when that one is `unknown`. More than `STALL_RATIO` of them is a stall. A
+ * compared round before `trendFrom` (the round the user said "continue" at)
+ * is too early: the user has just bought four more rounds.
+ */
+export function roundTrend(rounds: readonly RoundCount[], trendFrom?: number): Trend {
+  const base = { rounds: [...rounds], ...(trendFrom === undefined ? {} : { trendFrom }) };
+  const last = rounds.at(-1);
+  if (!last) return { ...base, verdict: 'none', budgetReached: false };
+  const head = { ...base, round: last.round, findings: last.findings };
+  if (last.findings === 'unknown') return { ...head, verdict: 'unknown', budgetReached: false, ...(last.cause ? { cause: last.cause } : {}) };
+  if (last.findings === 0) return { ...head, verdict: 'clean', budgetReached: false };
+  const budgetReached = last.round % ROUND_BUDGET === 0;
+  let at = rounds.length - 1 - STALL_WINDOW;
+  while (at >= 0 && rounds[at]!.findings === 'unknown') at -= 1;
+  const earlier = at >= 0 ? rounds[at]! : undefined;
+  if (last.round < STALL_FROM_ROUND || !earlier || (trendFrom !== undefined && earlier.round < trendFrom)) {
+    return { ...head, verdict: 'too-early', budgetReached };
+  }
+  const compared = { round: earlier.round, findings: earlier.findings as number };
+  const stalled = last.findings > compared.findings * STALL_RATIO;
+  return { ...head, compared, verdict: stalled ? 'stalled' : 'converging', budgetReached };
+}
+
+class UnreadableReturnsError extends Error {
+  readonly target: string;
+  readonly reason: string;
+  constructor(target: string, reason: string) {
+    super(`plan-reads/ could not be read (${reason})`);
+    this.name = 'UnreadableReturnsError';
+    this.target = target;
+    this.reason = reason;
+  }
+}
+
+async function collectTrend(planDir: string): Promise<Trend> {
+  const readsDir = path.join(planDir, 'plan-reads');
+  let names: string[];
+  try { names = await readdir(readsDir); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      log.debug('trend', 'no plan-reads/ yet; no round recorded', { path: readsDir });
+      names = [];
+    } else {
+      throw new UnreadableReturnsError(readsDir, (error as Error).message);
+    }
+  }
+  const files: RoundReturn[] = [];
+  for (const name of names) {
+    if (!RETURN_FILE.test(name)) {
+      if (name !== TREND_FILE) log.debug('trend', 'not a reader return; ignored', { name });
+      continue;
+    }
+    try { files.push({ name, text: await readFile(path.join(readsDir, name), 'utf8') }); }
+    catch (error) { throw new UnreadableReturnsError(path.join(readsDir, name), (error as Error).message); }
+  }
+  let trendFrom: number | undefined;
+  try {
+    const saved = JSON.parse(await readFile(path.join(readsDir, TREND_FILE), 'utf8')) as { trendFrom?: unknown };
+    if (Number.isInteger(saved.trendFrom) && (saved.trendFrom as number) > 0) trendFrom = saved.trendFrom as number;
+    else log.warn('trend', 'trend.json carries no positive integer trendFrom; ignored', { path: path.join(readsDir, TREND_FILE) });
+  } catch { trendFrom = undefined; }
+  const rounds = countRounds(files);
+  for (const round of rounds) log.debug('trend', 'round counted', { ...round });
+  return roundTrend(rounds, trendFrom);
+}
+
+/** One INFO line per call and, on a stall, the one WARN the orchestrator acts on. */
+function announceTrend(trend: Trend): Trend {
+  const trendFrom = trend.trendFrom;
+  log.info('trend', 'round trend', { round: trend.round, findings: trend.findings, verdict: trend.verdict,
+    compared: trend.compared, trendFrom, budgetReached: trend.budgetReached, cause: trend.cause });
+  if (trend.verdict === 'stalled') {
+    log.warn('stall', 'G3 stopped converging: stop on the question — continue, build with G3 failed, or stop',
+      { gate: 'G3', round: trend.round, findings: trend.findings, compared: trend.compared, budgetReached: trend.budgetReached });
+  }
+  return trend;
+}
+
 // --- the command layer --------------------------------------------------------
 
 interface Plan {
@@ -376,6 +545,9 @@ export async function planUnitsCommand(args: string[], runDir: string): Promise<
   const loaded = await loadPlan(runDir);
   if ('code' in loaded) return loaded;
   const plan = loaded;
+
+  if (args[0] === '--plan-trend') return trendCommand(args, plan.planDir);
+
   // Validate the entire input before any command can rewrite a task or baseline,
   // or claim coverage over instructions hidden by a broken generated section.
   const malformed = plan.factViolations.filter(item => item.kind === 'malformed-facts');
@@ -463,11 +635,41 @@ export async function planUnitsCommand(args: string[], runDir: string): Promise<
     await replaceFile(path.join(plan.planDir, 'tasks', BASELINE_FILE), `${JSON.stringify(baseline, null, 1)}\n`);
     log.info('record', 'baseline recorded', { tasks: listed.tasks.length });
   }
+  // The round is recorded once its returns are covered, so this is the moment
+  // the orchestrator learns whether the gate still converges.
+  let trend: Trend | undefined;
+  if (args.includes('--record')) {
+    try { trend = announceTrend(await collectTrend(plan.planDir)); }
+    catch (error) {
+      if (!(error instanceof UnreadableReturnsError)) throw error;
+      log.error('trend', 'plan-reads/ unreadable; the baseline is recorded and the trend is not', { path: error.target, reason: error.reason });
+      return { result: { error: error.message, recorded: true }, code: 2 };
+    }
+  }
   log.info('units', 'plan listed', { tasks: listed.tasks.length, changed: listed.changed, violations: listed.violations.length, restated: restated.length });
   const clean = listed.violations.length === 0 && restated.length === 0;
   return {
     result: { result: 'listed', tasks: listed.tasks, facts: plan.facts.map(({ id, title, hash }) => ({ id, title, hash })),
-      changed: listed.changed, violations: listed.violations, restated, ...(args.includes('--record') ? { recorded: true } : {}) },
+      changed: listed.changed, violations: listed.violations, restated, ...(trend ? { recorded: true, trend } : {}) },
     code: clean ? 0 : 1,
   };
+}
+
+/** `--plan-trend [--continue]`: the round trend; `--continue` restarts the window at the last round. */
+async function trendCommand(args: string[], planDir: string): Promise<Outcome> {
+  let trend: Trend;
+  try { trend = await collectTrend(planDir); }
+  catch (error) {
+    if (!(error instanceof UnreadableReturnsError)) throw error;
+    log.error('trend', 'plan-reads/ unreadable; no trend', { path: error.target, reason: error.reason });
+    return { result: { error: error.message }, code: 2 };
+  }
+  if (!args.includes('--continue')) return { result: { result: 'trend', ...announceTrend(trend) }, code: 0 };
+  if (trend.round === undefined) {
+    log.error('trend', 'nothing to continue from: no round is recorded', { planDir });
+    return { result: { error: 'no round is recorded in plan-reads/ — run a G3 round before --continue' }, code: 2 };
+  }
+  await replaceFile(path.join(planDir, 'plan-reads', TREND_FILE), `${JSON.stringify({ trendFrom: trend.round })}\n`);
+  log.info('trend', 'the user chose to continue; the stall check restarts here', { trendFrom: trend.round, next: trend.round + STALL_WINDOW });
+  return { result: { result: 'continued', ...announceTrend(roundTrend(trend.rounds, trend.round)) }, code: 0 };
 }
