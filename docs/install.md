@@ -25,7 +25,7 @@ Install both, or install one; the section below is about how to say which.
   are TypeScript executed by Node's native type stripping.
 
 **Run Maestro inside a git repository, and initialise it before you start the
-agent session.** It works without one and says so, but two things depend on it.
+agent session.** It can run without one, but two things depend on it.
 The final отчёт is checked against what actually reached version control, and
 outside a repository that check has nothing to read. And a host decides whether
 it is inside a repository when its session starts: a `git init` run afterwards

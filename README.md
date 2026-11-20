@@ -1023,7 +1023,7 @@ names anything missing and what it costs before the first stage:
 | subagent fan-out | waves narrow to one таск; independent readers still run, one after another, in fresh contexts |
 | worktree isolation | waves narrow to one таск |
 | context isolation | the run stops — G2 and G4 cannot be honest without it |
-| version control | no commits; review reads the working tree instead of a diff, and says so |
+| version control | offered first, before any question (`full` initialises without asking); declined, no commits, every wave one таск wide, and review reads the working tree instead of a diff, and says so |
 | browser automation | affected UI checks stay unavailable and their requirements incomplete |
 | ordered tool calls | each step of a landing is its own message: commit, publish, then launch; nothing is skipped |
 | Node.js 22.18+ with type stripping | preflight stops and names the prerequisite |
