@@ -25,7 +25,7 @@ import { createLogger } from '../shared/log.mts';
 import {
   DEFECT_CAUSES, DEFECT_STATUSES, EXPECTED_PROGRESS, FAILURE_CAUSES, READINESS_PROBE_KINDS,
   READINESS_PROBE_RESULTS, REPEAT_KINDS, SAME_CAUSE_REPEAT_KINDS, STRATEGY_DECISIONS, STRATEGY_TRIGGERS,
-  TASK_RETRY_CEILING, isMoment,
+  ACCEPTANCE_ROUND_BUDGET, TASK_RETRY_CEILING, isMoment,
 } from './contract.mts';
 import type {
   CheckExecutionV3, Defect, ReadinessProbeKind, ReadinessRecord, RepairAttemptV2, RepairAttemptV3,
@@ -68,6 +68,31 @@ export function taskRetryCeiling(state: RunState, taskId: string): number {
     .reduce((sum, item) => sum + (Number.isInteger(item.attempts) ? item.attempts! : 0), 0);
   return TASK_RETRY_CEILING + granted;
 }
+
+/** A `limit_increase` scoped to G4's rounds for one target revision. */
+export const isRoundRaise = (decision: VerificationDecisionV3): decision is VerificationDecisionV3 & { rounds: number } =>
+  decision.kind === 'limit_increase' && decision.rounds !== undefined;
+
+/** A `limit_increase` that raises the total repair budget: neither a task raise nor a round grant. */
+const isBudgetRaise = (decision: VerificationDecisionV3): boolean =>
+  decision.kind === 'limit_increase' && !isTaskRaise(decision) && !isRoundRaise(decision);
+
+/**
+ * The acceptance rounds one target revision may spend: the built-in budget
+ * plus every round the user granted that revision. Counted from the decisions,
+ * which are immutable once published, so a budget can only grow.
+ */
+export function acceptanceRoundCeiling(state: RunState, revision: number): number {
+  const record = state.verification;
+  if (!record || record.version !== 3) return ACCEPTANCE_ROUND_BUDGET;
+  const granted = record.decisions.filter(isRoundRaise).filter(item => item.targetRevision === revision)
+    .reduce((sum, item) => sum + (Number.isInteger(item.rounds) ? item.rounds : 0), 0);
+  return ACCEPTANCE_ROUND_BUDGET + granted;
+}
+
+/** Every acceptance round of one target revision, superseding ones included: each is a reading. */
+export const acceptanceRoundsOf = (state: RunState, revision: number): number =>
+  state.verification?.acceptanceRounds.filter(round => round.targetRevision === revision).length ?? 0;
 
 export const isV3Attempt = (attempt: RepairAttemptV2 | RepairAttemptV3): attempt is RepairAttemptV3 =>
   'defectId' in attempt;
@@ -254,6 +279,10 @@ function validateClosureShape(value: Record<string, unknown>): VerificationViola
     const attempts = row['attempts'];
     if (attempts !== undefined && (typeof attempts !== 'number' || !Number.isInteger(attempts) || attempts < 1)) {
       add(`${at}.attempts`, `attempts must be a whole number of restarts, 1 or more — got ${JSON.stringify(attempts)}; write how many more the user agreed to`);
+    }
+    const rounds = row['rounds'];
+    if (rounds !== undefined && (typeof rounds !== 'number' || !Number.isInteger(rounds) || rounds < 1)) {
+      add(`${at}.rounds`, `rounds must be a whole number of acceptance rounds, 1 or more — got ${JSON.stringify(rounds)}; write how many more the user granted`);
     }
     for (const name of ['previousLimits', 'limits']) {
       const limits = row[name];
@@ -532,7 +561,23 @@ export function validateClosureRecord(state: RunState): VerificationViolation[] 
     if (!decision.authorization.trim()) fail('task-raise-words', 'a task raise quotes the words the user said; write them into authorization');
     log.debug('closure', 'task raise validated', { decisionId: decision.id, taskId: decision.taskId, attempts: decision.attempts });
   }
-  for (const decision of record.decisions.filter(item => item.kind === 'limit_increase' && !isTaskRaise(item))) {
+  for (const decision of record.decisions.filter(isRoundRaise)) {
+    const at = `verification.decisions[${decision.id}]`;
+    const fail = (rule: string, message: string): void => add(at, message, { decisionId: decision.id, targetRevision: decision.targetRevision, rule });
+    if (decision.taskId !== undefined || decision.attempts !== undefined) {
+      fail('round-raise-shape', 'a decision grants either a таск more restarts (taskId, attempts) or acceptance more rounds (targetRevision, rounds), never both; write two decisions');
+    } else if (decision.strategyReviewId !== undefined || decision.previousLimits !== undefined || decision.limits !== undefined
+      || decision.previousTargetRevision !== undefined) {
+      fail('round-raise-shape', 'a round grant carries targetRevision and rounds only; the total budget is raised by a separate limit_increase and the target is changed by a scope_amendment');
+    }
+    if (!Number.isInteger(decision.targetRevision) || decision.targetRevision! < 1 || decision.targetRevision! > record.targetRevision) {
+      fail('round-raise-revision-range', `a round grant names the target revision whose acceptance budget it raises, 1 to ${record.targetRevision} — got ${JSON.stringify(decision.targetRevision)}`);
+    }
+    if (decision.authorizedBy !== 'user') fail('round-raise-user', 'only the user grants acceptance another round');
+    if (!decision.authorization.trim()) fail('round-raise-words', 'a round grant quotes the words the user said; write them into authorization');
+    log.debug('closure', 'round raise validated', { decisionId: decision.id, targetRevision: decision.targetRevision, rounds: decision.rounds });
+  }
+  for (const decision of record.decisions.filter(isBudgetRaise)) {
     const at = `verification.decisions[${decision.id}]`;
     const review = decision.strategyReviewId ? reviews.get(decision.strategyReviewId) : undefined;
     if (!review || review.decision !== 'request_limit') add(at, 'a limit raise answers a request_limit strategy review');
@@ -680,6 +725,62 @@ export function validateClosureTransition(previous: RunState, next: RunState): V
     }
   }
 
+  // --- acceptance spends two rounds per target revision -----------------------------
+  // Transition rules only, never whole-state ones: a state the previous release
+  // published may already carry a third round for one revision, and it must
+  // stay readable and republishable while no round is appended to it. Every
+  // round counts, a superseding one included: it is a blind reading all the same.
+  const appendedRounds = current.acceptanceRounds.filter(round => !prior.acceptanceRounds.some(old => old.id === round.id));
+  for (const revision of new Set(appendedRounds.map(round => round.targetRevision))) {
+    const rounds = acceptanceRoundsOf(next, revision);
+    const ceiling = acceptanceRoundCeiling(next, revision);
+    log.debug('closure-transition', 'acceptance rounds counted', { targetRevision: revision, rounds, ceiling });
+    if (rounds > ceiling) {
+      add('verification.acceptanceRounds', `target revision ${revision} holds ${rounds} acceptance rounds over its budget of ${ceiling}; `
+        + 'write the отчёт and stop on a question (awaiting.kind answer) offering closed_with_exceptions on the user\'s accepted set, '
+        + 'stopped_incomplete, or one more round recorded as a limit_increase with targetRevision and rounds quoting the user\'s words',
+      { rule: 'round-budget', targetRevision: revision, rounds, ceiling });
+    }
+  }
+  const appendedGrants = current.decisions.filter(isRoundRaise).filter(item => !prior.decisions.some(old => old.id === item.id));
+  for (const grant of appendedGrants) {
+    const at = `verification.decisions[${grant.id}]`;
+    const revision = grant.targetRevision ?? 0;
+    if (revision !== current.targetRevision) {
+      add(at, `round grant ${grant.id} names target revision ${revision}, but acceptance now reads revision ${current.targetRevision}; `
+        + 'a grant raises the budget of the revision being accepted', { decisionId: grant.id, rule: 'round-raise-revision', targetRevision: revision, current: current.targetRevision });
+      continue;
+    }
+    const spent = acceptanceRoundsOf(previous, revision);
+    const budget = acceptanceRoundCeiling(previous, revision);
+    if (spent < budget) {
+      add(at, `round grant ${grant.id} raises revision ${revision} after ${spent} of its ${budget} rounds; `
+        + 'a grant answers a spent budget, after the run stopped on its question', { decisionId: grant.id, rule: 'round-raise-early', targetRevision: revision, rounds: spent, ceiling: budget });
+      continue;
+    }
+    log.info('closure-transition', 'acceptance round granted', { decisionId: grant.id, targetRevision: revision, rounds: grant.rounds, ceiling: acceptanceRoundCeiling(next, revision) });
+  }
+  // What the last round within budget found goes to the отчёт and the question.
+  // A repair reserved now, or an attempt no published reservation stood for,
+  // would open the cycle the budget exists to close.
+  const spentRounds = acceptanceRoundsOf(next, current.targetRevision);
+  const roundCeiling = acceptanceRoundCeiling(next, current.targetRevision);
+  if (spentRounds >= roundCeiling) {
+    const reserved = new Set((prior.version === 3 ? prior.repairDispatches ?? [] : []).map(dispatch => dispatch.proposal.id));
+    const priorDispatches = new Set((prior.version === 3 ? prior.repairDispatches ?? [] : []).map(dispatch => dispatch.id));
+    const repairs = [
+      ...(current.repairDispatches ?? []).filter(dispatch => !priorDispatches.has(dispatch.id))
+        .map(dispatch => ({ field: `verification.repairDispatches[${dispatch.id}]`, id: dispatch.id, findingId: dispatch.proposal.findingId })),
+      ...current.repairAttempts.filter(attempt => !prior.repairAttempts.some(old => old.id === attempt.id) && !reserved.has(attempt.id))
+        .map(attempt => ({ field: `verification.repairAttempts[${attempt.id}]`, id: attempt.id, findingId: attempt.findingId })),
+    ];
+    for (const repair of repairs) {
+      add(repair.field, `${repair.id} sends ${repair.findingId} to repair after target revision ${current.targetRevision} spent ${spentRounds} of its ${roundCeiling} acceptance rounds; `
+        + 'what that round found goes to the отчёт\'s Disagreements and the question, and only the user\'s round grant reopens repair',
+      { rule: 'round-budget-repair', targetRevision: current.targetRevision, rounds: spentRounds, ceiling: roundCeiling, repairId: repair.id });
+    }
+  }
+
   // --- carried history -------------------------------------------------------------
   if (prior.version === 2) {
     if (!isDeepStrictEqual([...current.inheritedExecutionIds].sort(), prior.executions.map(item => item.id).sort())
@@ -785,7 +886,7 @@ export function validateClosureTransition(previous: RunState, next: RunState): V
   if (now.perFinding !== was.perFinding) add('verification.repairLimits', 'the per-root repair limit never changes');
   if (now.total < was.total) add('verification.repairLimits', 'the total repair limit is not lowered');
   if (now.total > was.total) {
-    const raise = current.decisions.find(item => item.kind === 'limit_increase' && !isTaskRaise(item)
+    const raise = current.decisions.find(item => isBudgetRaise(item)
       && !prior.decisions.some(old => old.id === item.id)
       && isDeepStrictEqual(item.previousLimits, was) && isDeepStrictEqual(item.limits, now));
     if (!raise) add('verification.repairLimits', 'a raised limit needs a user-authorized limit_increase answering a request_limit strategy review');

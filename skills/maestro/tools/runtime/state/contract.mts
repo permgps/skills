@@ -687,6 +687,16 @@ export interface VerificationDecisionV3 extends Omit<VerificationDecision, 'kind
   taskId?: string;
   /** How many more restarts the user granted that таск: a whole number, 1 or more. */
   attempts?: number;
+  /**
+   * A `limit_increase` scoped to G4: how many more acceptance rounds the user
+   * granted the target revision named in `targetRevision`, a whole number, 1
+   * or more. Its presence makes the decision a round grant, which carries
+   * neither the task fields nor the total-budget ones. A scope on the existing
+   * kind for the same reason as `taskId`: a new kind would move
+   * `CONTRACT_VERSION`, and the meaning is the same budget raised on the
+   * user's words.
+   */
+  rounds?: number;
 }
 
 /**
@@ -696,6 +706,18 @@ export interface VerificationDecisionV3 extends Omit<VerificationDecision, 'kind
  * The dashboard holds a copy, compared with this one by `npm run dashboard`.
  */
 export const TASK_RETRY_CEILING = 2;
+
+/**
+ * Acceptance rounds one target revision may spend (`phases/7-acceptance.md`):
+ * the first blind reading, and one after the repair of what it found. What the
+ * last round within budget finds goes to the отчёт and a question, never to
+ * repair. A round-scoped `limit_increase` raises it; a scope amendment starts
+ * a new revision with a budget of its own. A count of rounds rather than of
+ * findings, because each round is a whole blind pass over a running build —
+ * the most expensive reading in a run — and a second round that found
+ * something new used to open a cycle of its own.
+ */
+export const ACCEPTANCE_ROUND_BUDGET = 2;
 
 /** The causal unit a bounded repair can close; the parent task closes only through review. */
 export interface Defect {
