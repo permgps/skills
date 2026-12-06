@@ -1386,7 +1386,9 @@ most.
 What happens after that is in [`gates.md`](gates.md), where the failure
 behaviour of every gate lives: G4 is the one gate that cannot send its phase
 back, so each disagreement travels to repair through the таски carrying its
-`R##`, and приёмка runs again once the build has changed.
+`R##`, and приёмка runs again once the build has changed — at most twice per
+target revision. What the second round finds stops the run on a question rather
+than going to repair.
 
 ## OpenSpec Export
 

@@ -375,6 +375,22 @@ or the reproduction minimal is judgement.
    failed таск reopened, or through the user's scope amendment. All of this is
    checked between writes only: a state published earlier with a third
    restart stays valid while its counter does not grow.
+7. A target revision may spend two acceptance rounds (`ACCEPTANCE_ROUND_BUDGET`):
+   the first, and one after the repair of what it found. Its ceiling is two
+   plus the `rounds` of every round grant naming it in `targetRevision`, and
+   every round of the revision counts, a superseding one included. A write
+   that appends a round past the ceiling is refused, and so is one appending
+   several at once that pass it. A round grant is appended only for the
+   revision being accepted, and only once its rounds are spent. It is the
+   user's: `authorizedBy` is `user`, `authorization` quotes their words, and
+   `rounds` is a whole number of 1 or more. It carries no `taskId`,
+   `attempts`, total-budget fields or `previousTargetRevision`. Once the
+   current revision's rounds reach its ceiling, a newly reserved repair is
+   refused, and so is a repair attempt that no published reservation stood for.
+   What the last round within budget found goes to the отчёт and the
+   acceptance question instead. A scope amendment starts a new revision with a
+   budget of its own. As with rule 6, these are checked between writes only:
+   a state published with a third round stays valid while no round is appended.
 
 ### Attribution and Dispatch
 

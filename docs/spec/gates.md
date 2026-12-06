@@ -198,6 +198,15 @@ and becomes a second opinion on work it has already seen.
   twenty-four rounds overnight with findings falling 147, 102, 66, 66, 57, 40,
   46 and then creeping to seven, every one new: neither rule above could stop
   it before sixty, and the stall check would have asked at round 7.
+- G4 runs at most two rounds per target revision: the first, and one after the
+  repair of what it found (see *G4 Cannot Send Its Phase Back* below). What the
+  second round finds is not sent to repair. The run stops on a question
+  (`awaiting.kind` `answer`, the note naming G4 and the count of open findings)
+  in every mode, `full` included, with three answers: close
+  `closed_with_exceptions` on the user's acceptance of the set shown; close
+  `stopped_incomplete`; or one more round, granted only by the user's words in a
+  `limit_increase` with `targetRevision` and `rounds`. The same choice as a G1–G3
+  round budget, with G4's closures in place of moving on to the next phase.
 - Every other loop that can repeat is bounded, and G1 and G2 deliberately have
   no stall check:
 
@@ -205,6 +214,7 @@ and becomes a second opinion on work it has already seen.
   |---|---|
   | G1, G2 rounds | the third-time rule and the 60-round budget. No stall check: their readers return no unit verdicts to count, and their rounds cost about a twentieth of G3's in the run that motivated the check (G2: eleven rounds, about 35 million tokens; G3: about 730 million) |
   | G3 rounds | the third-time rule, the stall check, and the 60-round budget |
+  | G4 rounds | two per target revision, raised only by the user's round grant; a scope amendment starts a new revision with its own two. No 60-round budget and no stall check: each round is a whole blind reading over a running build, the most expensive reading in a run, so two is the bound |
   | A G3 return sent back for its missing units | twice per таск per round; a unit still unjudged after the third return is a finding of that round |
   | An executor's refused return | sent back once; a second refusal is an incomplete таск that goes to repair |
   | Repair | two attempts per root finding, the global repair budget, and a strategy review after a batch that closed nothing; only the user's words raise the limit |
@@ -237,9 +247,13 @@ re-reviewed, приёмка runs again — against a build that is now different
 the one condition under which asking the same question twice can produce a
 different answer.
 
-The two-failure budget above is what stops this from circling. A disagreement
-that survives two repairs stops the прогон, which names the требования and both
-attempts. Under contract 6 the stop follows the repair budget and its strategy
+Two bounds stop this from circling. The first is the round budget above: a
+target revision spends two rounds, and what the second finds goes to the
+отчёт and the question, not to repair. The second round stays a whole blind
+reading, because a fix can break a требование that passed, and only a whole
+reading sees that. What is bounded is the repair that follows a reading. The
+second is the two-failure budget: a disagreement that survives two repairs stops
+the прогон, which names the требования and both attempts. Under contract 6 the stop follows the repair budget and its strategy
 reviews: a disagreement becomes defects under the таски that carry its `R##`,
 a batch that closed no таск triggers a strategy review, and a stop after an
 exhausted budget carries the `budget_exhausted` review. A требование nobody can build is a fact about the требование, and it

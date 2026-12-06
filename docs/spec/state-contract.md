@@ -244,6 +244,14 @@ rule 6. These are transition rules only, so a state already published with a
 third restart stays valid while its counter does not grow. No contract version
 moved: the raise is a scope on an existing decision kind, and no value set widened.
 
+**Acceptance spends two rounds per target revision** (`ACCEPTANCE_ROUND_BUDGET`),
+from contract 6. A third round of one revision needs a round grant: a
+`limit_increase` with `targetRevision` and `rounds`, quoting the user. Once
+a revision's rounds are spent, no repair is reserved for what they found —
+[verification.md](verification.md#defects-attempts-and-strategy-reviews), rule 7.
+These too are transition rules only. No contract version moved, for the same
+reason as the task raise.
+
 **`debt` is what the прогон owes the user and has not settled**, and it is
 written as it is decided rather than assembled at the end: a card that reads
 zero for the whole run is a claim nobody checked. `emptyEnv` holds variable

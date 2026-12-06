@@ -14,6 +14,17 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **Acceptance has a round budget.** G4 was the one gate with no bound on its
+  rounds. Приёмка reran after every repair and stopped only when one
+  disagreement survived two repairs, so a second round that found something
+  different opened a cycle of its own. Each of those rounds is a whole blind
+  reading over a running build. Now a target revision spends two rounds: the
+  first, and one after the repair of what it found. What the second finds goes
+  to the отчёт and a question in every mode, `full` included: close with the
+  set shown accepted, close incomplete, or one more round in your own words,
+  recorded as a `limit_increase` with `targetRevision` and `rounds`.
+  Publication refuses a third round without it, and any repair reserved after
+  the budget is spent. A scope amendment starts a new budget. No contract bump.
 - **A failed таск flies again only on your word.** The repair phase said a
   таск is retried at most twice, but nothing in the state held it: one
   recorded прогон restarted a таск twelve times. Now a third restart is

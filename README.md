@@ -548,6 +548,7 @@ alone — you see «R03 — оплата картой», not «R03».
 | A scope amendment | the build shows a requirement cannot be built as specified | all | accept the amendment, or change what you asked for |
 | Raising the repair limit | a strategy review asks for more attempts | all | your exact words authorise it; a forecast of what will close comes with the question |
 | A таск failed its third attempt | a таск spent its two restarts | all, `full` included | more attempts for that таск, in your own words (its counters are kept, its limit is raised); amend the scope of its requirement; or close the run incomplete |
+| Acceptance's round budget is spent | the second acceptance round of one target revision finds a disagreement | all, `full` included | close with the findings shown accepted (`closed_with_exceptions`); close the run incomplete; or one more round, in your own words |
 | Closing with residual findings | acceptance ends with findings left | all | accept the residual set shown (the run closes `closed_with_exceptions`), or keep repairing |
 | Someone else holds the run | the state carries another session's token | all | continue it, or wait — the run cannot tell a live session from a dead one |
 | Commits on another branch | a resumed run finds a таск's lost commits on another local branch — see [Resuming An Interrupted Run](#resuming-an-interrupted-run) | all | switch back to that branch, or let the run rebuild the таск |
@@ -621,7 +622,9 @@ falling between two documents.
 
 G4 is the one gate that does not send its phase back: the отчёт is written
 anyway as the record of what disagreed, each disagreement travels to repair,
-and acceptance runs again once the build has changed.
+and acceptance runs again once the build has changed. It does that once per
+target revision: what the second round finds is not repaired but brought to you
+as a question.
 
 ## Six Rules Nothing Turns Off
 
