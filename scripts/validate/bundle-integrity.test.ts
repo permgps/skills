@@ -1908,10 +1908,10 @@ for (const brief of ['task-reader.md', 'plan-consistency-reader.md']) {
 
 test('the plan phase names the facts markers the helper owns, and sync.mts dispatches all three plan flags', async () => {
   const plan = await readFile(fileURLToPath(new URL('../../skills/maestro/phases/4-plan.md', import.meta.url)), 'utf8');
-  const sync = await readFile(fileURLToPath(new URL('../../skills/maestro/tools/sync.mts', import.meta.url)), 'utf8');
+  const { HANDLERS } = await import('../../skills/maestro/tools/sync.mts');
   assert.ok(plan.includes(FACTS_START) && plan.includes(FACTS_END), '4-plan.md names markers other than the ones --plan-render writes');
   for (const flag of ['--plan-units', '--plan-render', '--plan-coverage']) {
-    assert.ok(sync.includes(`'${flag}'`), `sync.mts dispatches no ${flag}; the plan phase would fall through to a refresh`);
+    assert.ok(Object.hasOwn(HANDLERS, flag), `sync.mts dispatches no ${flag}; the plan phase would be refused as an unknown command`);
     assert.ok(PLAN_UNIT_ANCHORS.some(anchor => anchor.file === 'phases/4-plan.md' && anchor.literal === flag));
   }
 });
@@ -1943,9 +1943,9 @@ for (const anchor of RESUME_ANCHORS) {
 
 test('the flag SKILL.md runs on resume is the one sync.mts dispatches', async () => {
   const skill = await readFile(fileURLToPath(new URL('../../skills/maestro/SKILL.md', import.meta.url)), 'utf8');
-  const sync = await readFile(fileURLToPath(new URL('../../skills/maestro/tools/sync.mts', import.meta.url)), 'utf8');
+  const { HANDLERS } = await import('../../skills/maestro/tools/sync.mts');
   assert.ok(skill.includes('node .maestro/sync.mts --commits-check'), 'SKILL.md › Recovery runs no --commits-check');
-  assert.ok(sync.includes("args[0] === '--commits-check'"), 'sync.mts dispatches no --commits-check; the resume check would fall through to a refresh');
+  assert.ok(Object.hasOwn(HANDLERS, '--commits-check'), 'sync.mts dispatches no --commits-check; the resume check would be refused as an unknown command');
   assert.ok(RESUME_ANCHORS.some(anchor => anchor.file === 'SKILL.md' && anchor.literal === '--commits-check'));
 });
 
@@ -2032,8 +2032,8 @@ test('a bundle file outside the D1 homes that names OpenSpec is a finding, and t
 });
 
 test('sync.mts dispatches --openspec-index, so briefing and closure reach the index', async () => {
-  const sync = await readFile('skills/maestro/tools/sync.mts', 'utf8');
-  assert.ok(sync.includes("args[0] === '--openspec-index'"), 'sync.mts dispatches no --openspec-index; the index call would fall through to a refresh');
+  const { HANDLERS } = await import('../../skills/maestro/tools/sync.mts');
+  assert.ok(Object.hasOwn(HANDLERS, '--openspec-index'), 'sync.mts dispatches no --openspec-index; the index call would be refused as an unknown command');
 });
 
 test('the OpenSpec entry the briefing phase ships passes G1 and authorises exactly what it says', async () => {

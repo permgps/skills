@@ -7,7 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createLogger } from './runtime/shared/log.mts';
 import { evidenceImportCommand } from './runtime/evidence-import.mts';
 import { repairDispatchCommand } from './runtime/repair-dispatch.mts';
-import { candidateMode, candidateViolations, isRecord, validationEnvelope, writeValidation } from './runtime/publication.mts';
+import { candidateMode, candidateViolations, isRecord, validationEnvelope, writeValidation, type ValidationEnvelope } from './runtime/publication.mts';
+import type { RunState } from './runtime/state/contract.mts';
 import { mirror, snapshots, placeIndex, mirrorValidation } from './runtime/dashboard.mts';
 import { FOLDED, spoken, legacyReports, movedMessage } from './runtime/legacy.mts';
 import { configCommand } from './runtime/config.mts';
@@ -21,6 +22,7 @@ import { researchRecordCommand } from './runtime/technical-research.mts';
 import { openPage, openingMessage } from './runtime/opener.mts';
 import { ensureViewer, serveDirectory } from './runtime/server.mts';
 import { extractStateLiteral } from './runtime/state/read.mts';
+import { route, usageText } from './runtime/usage.mts';
 
 export const RUN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const log = createLogger('sync', process.env['MAESTRO_SYNC_DEBUG'] === '1' ? { level: 'DEBUG' } : {});
@@ -76,66 +78,61 @@ async function refresh(args: string[]): Promise<number> {
   if (reports.length) process.stdout.write(reports.join('\n') + '\n');
   return reports.length ? 1 : 0;
 }
-export async function main(args = process.argv.slice(2)): Promise<number> {
-  if (args[0] === '--import-evidence') {
-    const outcome = await evidenceImportCommand(args, RUN_DIR, viewer, (state, envelope) => snapshots(RUN_DIR, state, envelope));
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--repair-dispatch') {
-    const outcome = await repairDispatchCommand(args, RUN_DIR, viewer, (state, envelope) => snapshots(RUN_DIR, state, envelope));
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--research-record') {
-    const outcome = await researchRecordCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--serve') {
+type Handler = (args: string[]) => Promise<number>;
+/** A command that answers with one JSON line and an exit code. */
+const json = (run: (args: string[]) => Promise<{ result: unknown; code: number }>): Handler => async (args) => {
+  const outcome = await run(args);
+  process.stdout.write(JSON.stringify(outcome.result) + '\n');
+  return outcome.code;
+};
+const snapshotsHere = (state: RunState | null, envelope: ValidationEnvelope): Promise<void> => snapshots(RUN_DIR, state, envelope);
+const candidate = json(args => candidateMode(args, RUN_DIR, viewer, snapshotsHere));
+const plan = json(args => planUnitsCommand(args, RUN_DIR));
+const memory = json(args => memoryCommand(args, RUN_DIR, stdinText));
+/**
+ * One handler per first flag in `runtime/usage.mts` › `COMMANDS`, and no other:
+ * `usage-sync.test.ts` compares the keys with the table, so the usage cannot
+ * name a command this map does not dispatch, nor the other way round.
+ */
+export const HANDLERS: Readonly<Record<string, Handler>> = {
+  '--import-evidence': json(args => evidenceImportCommand(args, RUN_DIR, viewer, snapshotsHere)),
+  '--repair-dispatch': json(args => repairDispatchCommand(args, RUN_DIR, viewer, snapshotsHere)),
+  '--research-record': json(args => researchRecordCommand(args, RUN_DIR)),
+  '--serve': async (args) => {
     try { await serveDirectory(RUN_DIR, Number(args[args.indexOf('--port') + 1]), args[args.indexOf('--instance') + 1] ?? ''); return 0; }
     catch { log.error('serve', 'listener could not start', { dir: RUN_DIR }); return 2; }
+  },
+  '--validate': candidate,
+  '--project': candidate,
+  '--publish': candidate,
+  '--memory-read': memory,
+  '--memory-write': memory,
+  '--config-models': json(args => configCommand(args, RUN_DIR, stdinText)),
+  '--update-check': json(args => updateCommand(args, RUN_DIR)),
+  '--commits-check': json(args => commitsCheckCommand(args, RUN_DIR)),
+  '--openspec-index': json(args => openSpecIndexCommand(args, RUN_DIR)),
+  '--returns-check': json(args => returnsCheckCommand(args, RUN_DIR)),
+  '--plan-units': plan,
+  '--plan-render': plan,
+  '--plan-coverage': plan,
+  '--plan-trend': plan,
+  '--plan-bare': plan,
+};
+export async function main(args = process.argv.slice(2)): Promise<number> {
+  // Decided before anything touches the disk: help and an unknown command read,
+  // write, serve and open nothing.
+  const decided = route(args);
+  log.debug('dispatch', 'route decided', { route: decided.kind, command: decided.kind === 'command' ? decided.flag : null });
+  if (decided.kind === 'help') {
+    process.stdout.write(usageText());
+    return 0;
   }
-  if (['--validate', '--project', '--publish'].includes(args[0] ?? '')) {
-    const outcome = await candidateMode(args, RUN_DIR, viewer, (state, envelope) => snapshots(RUN_DIR, state, envelope));
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
+  if (decided.kind === 'unknown') {
+    log.warn('dispatch', 'unknown command', { argument: decided.argument, position: decided.position });
+    process.stdout.write(`sync: unknown command ${JSON.stringify(decided.argument)}\n` + usageText());
+    return 2;
   }
-  if (args[0] === '--memory-read' || args[0] === '--memory-write') {
-    const outcome = await memoryCommand(args, RUN_DIR, stdinText);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--config-models') {
-    const outcome = await configCommand(args, RUN_DIR, stdinText);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--update-check') {
-    const outcome = await updateCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--commits-check') {
-    const outcome = await commitsCheckCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--openspec-index') {
-    const outcome = await openSpecIndexCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (args[0] === '--returns-check') {
-    const outcome = await returnsCheckCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
-  if (['--plan-units', '--plan-render', '--plan-coverage', '--plan-trend', '--plan-bare'].includes(args[0] ?? '')) {
-    const outcome = await planUnitsCommand(args, RUN_DIR);
-    process.stdout.write(JSON.stringify(outcome.result) + '\n');
-    return outcome.code;
-  }
+  if (decided.kind === 'command') return HANDLERS[decided.flag]!(args);
   try { return await refresh(args); }
   catch { log.error('refresh', 'state or dashboard could not be refreshed', { dir: RUN_DIR }); return 2; }
 }
