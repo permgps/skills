@@ -14,6 +14,20 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **Git is proven writable before the briefing.** Preflight's version-control
+  probe was `git status`, a read. A repository the run could read but not
+  write passed it: a read-only `.git`, an `index.lock` it could not create,
+  or a sandbox that refuses writes there. The run then spent the briefing,
+  the spec, the plan and a wave before its first landing failed. Under Codex
+  CLI 0.163.0's default `workspace-write` sandbox, `git status` passed and a
+  write failed with «Operation not permitted». Preflight step 4a now runs
+  `git add --dry-run --force -- .maestro/<dir>/manifest.md`, which takes the
+  index lock and stages nothing. A refusal stops the run in every mode with
+  `interruptedAt`, git's line quoted and what to change. A commit git refuses
+  later, in build, repair or the closing commit, is the environment's: no
+  executor is re-dispatched and no attempt is spent. Beside S4: the run never
+  widens its own permissions to get past a refusal. Nothing changes in the
+  runtime or the state contract.
 - **Acceptance has a round budget.** G4 was the one gate with no bound on its
   rounds. Приёмка reran after every repair and stopped only when one
   disagreement survived two repairs, so a second round that found something

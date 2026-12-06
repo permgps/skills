@@ -535,6 +535,16 @@ dashboard does not prove browser verification of the built app: missing required
 UI evidence keeps its obligations incomplete. `--no-open` accommodates clients
 with their own pane and unattended checks; `--reopen` recovers the dashboard.
 
+**Git must be writable from the session.** Under Codex CLI 0.163.0's
+`workspace-write` sandbox, `git status` works but a write to `.git` is refused
+with `Operation not permitted`, as the
+[git write probe record](parity-verification.md#git-write-probe--2026-12-06)
+shows. Maestro's preflight proves the write before the briefing and stops there
+on that refusal, quoting git. To let a run commit, start Codex with a sandbox or
+approval setting that lets the session write the repository's git directory.
+That is your choice to make: a run never turns the sandbox off or escalates its
+own permissions to get past the refusal.
+
 CLI and app support remain **unverified** until each has complete brief-to-report
 evidence. Consult the [current execution record](parity-verification.md#codex-compatibility-checkpoint--2026-09-30)
 for what was actually run. Scout and Gemini execution support are outside this

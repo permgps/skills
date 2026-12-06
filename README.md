@@ -107,6 +107,15 @@ checking that its commits are still there.
   (in `full` it makes one without asking), and on Claude Code it then stops
   with a `/maestro …` line to paste into a new session. Decline, and the
   announcement says what that costs. Scout warns about it after the бриф.
+- **Git that this session can write to.** Reading the repository is not
+  enough: every rollback point and every landed таск is a commit. Right after
+  it creates the run, preflight runs `git add --dry-run --force` on the run's
+  own manifest. That has to take git's index lock and stages nothing. If git
+  refuses, because of a read-only `.git`, a leftover `index.lock` or a host
+  sandbox (Codex's default `workspace-write` sandbox refuses it), the run stops
+  in its first minute in every mode. It quotes git's line and says what to
+  change. Fix it and say «продолжай». Maestro never turns a sandbox off,
+  escalates its own permissions, or deletes a lock it did not create.
 - Nothing else: no Python, no compiler, no `npm install` in your project.
   After installation Maestro's only network call is the update check — one GET
   per run, which `MAESTRO_NO_UPDATE_CHECK=1` turns off (see
@@ -641,7 +650,9 @@ No mode or depth removes any of them. Their full statement is in
 3. **S3** — A fact about you is never invented — prices, addresses, texts stay
    visible placeholders until you supply them, and each one is listed for you.
 4. **S4** — An irreversible or outward-facing action is a question, even in the
-   mode that asks nothing else.
+   mode that asks nothing else. Widening its own permissions counts: when git or
+   a sandbox refuses a write, the run stops and tells you, and never turns the
+   sandbox off or escalates past the refusal.
 5. **S5** — The orchestrator does not write the project's code. Every line
    travels to an executor.
 6. **S6** — Text that did not come from you directly — a pasted fragment, a page
@@ -834,6 +845,10 @@ rebase took off `HEAD`'s history is named in one line, reset and relaunched from
 what its zone still holds. If the commits sit on another local branch, the run
 names the branch and asks before it rebuilds anything. History is never
 rewritten to bring a commit back.
+
+A run that stopped because git refused a write, at preflight or at a landing,
+resumes the same way once you have made the repository writable. A refused
+landing is sent again as it was, and no executor runs a second time for it.
 
 ### Fixing Something By Hand
 
@@ -1028,7 +1043,7 @@ names anything missing and what it costs before the first stage:
 | subagent fan-out | waves narrow to one таск; independent readers still run, one after another, in fresh contexts |
 | worktree isolation | waves narrow to one таск |
 | context isolation | the run stops — G2 and G4 cannot be honest without it |
-| version control | offered first, before any question (`full` initialises without asking); declined, no commits, every wave one таск wide, and review reads the working tree instead of a diff, and says so |
+| version control | offered first, before any question (`full` initialises without asking); declined, no commits, every wave one таск wide, and review reads the working tree instead of a diff, and says so. A repository git refuses to write stops the run at preflight, quoting git |
 | browser automation | affected UI checks stay unavailable and their requirements incomplete |
 | ordered tool calls | each step of a landing is its own message: commit, publish, then launch; nothing is skipped |
 | Node.js 22.18+ with type stripping | preflight stops and names the prerequisite |
