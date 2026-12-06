@@ -25,6 +25,7 @@ import { formatViolation, type Violation } from '../shared/violation.ts';
 // exactly the field the прогон reads to say a newer Maestro is out.
 import { metadataVersion } from '../../skills/maestro/tools/runtime/update-check.mts';
 import { closingSubject } from '../../skills/maestro/tools/runtime/history.mts';
+import { COMMANDS, REFRESH_FLAGS, type HelperCommand } from '../../skills/maestro/tools/runtime/usage.mts';
 import { FACTS_START, ROUND_BUDGET, STALL_FROM_ROUND, STALL_RATIO, STALL_WINDOW, TASK_FILE_BYTE_CEILING } from '../../skills/maestro/tools/runtime/plan-units.mts';
 import { KNOWN_MEMORY_FILES } from '../memory/markers.ts';
 import { PROGRESS_FILE } from '../memory/progress.ts';
@@ -1942,6 +1943,11 @@ export async function checkBundle(
   if (skill.includes('<!-- maestro:delegation:native-explicit -->') || skill.includes('<!-- maestro:runtime:node -->')) {
     if (!skill.includes('<!-- maestro:runtime:node -->')) add('runtime', 'SKILL.md', 0, 'declare the autonomous Node runtime marker');
     violations.push(...await checkRuntimeImports(path.join(bundleDir, 'tools')));
+    const helperDocuments = [...documents];
+    for (const file of await listMarkdown(bundleDir, 'references')) {
+      helperDocuments.push({ file, body: await readFile(path.join(bundleDir, file), 'utf8') });
+    }
+    for (const v of checkHelperCommands(helperDocuments)) add(v.check, v.file, v.line, v.message);
     for (const file of ['SKILL.md', ...phaseFiles, ...await listMarkdown(bundleDir, 'references')]) {
       const body = await readFile(path.join(bundleDir, file), 'utf8');
       if (/python(?:3)?\s+[^\n]*sync\.py|coordinator-sync\.py/.test(body)) add('runtime', file, 0, 'replace the obsolete helper invocation with node sync.mts');
@@ -1983,6 +1989,52 @@ export function runtimeImports(source: string): { imports: string[]; computed: b
     }
   }
   return { imports, computed };
+}
+
+/**
+ * The bundle's helper calls and the helper's usage, held together both ways.
+ *
+ * (a) Every `sync.mts -<flag>` the bundle writes names a command in
+ * `tools/runtime/usage.mts` or one of refresh's own flags: the helper refuses
+ * anything else as unknown, so a call the table does not know is a call that
+ * fails at run time. (b) Every command the table lists is named somewhere in the
+ * bundle as a `--<name>` token, with or without the `sync.mts` prefix
+ * (`--import-evidence` is written bare in a reference): a command no file names
+ * is one the run never reaches. `internal` commands — the viewer's listener —
+ * are spawned by the helper itself and are exempt from (b).
+ *
+ * Blind spot: (a) reads only the first flag after `sync.mts`; a command's own
+ * options are the handler's to refuse.
+ */
+export function checkHelperCommands(
+  documents: ReadonlyArray<{ file: string; body: string }>,
+  commands: readonly HelperCommand[] = COMMANDS,
+  refresh: readonly string[] = REFRESH_FLAGS,
+): Violation[] {
+  const violations: Violation[] = [];
+  const known = new Set([...commands.map(command => command.flag), ...refresh]);
+  let named = 0;
+  for (const { file, body } of documents) {
+    const lines = body.split('\n');
+    lines.forEach((text, index) => {
+      for (const match of text.matchAll(/sync\.mts[ \t]+(--?[A-Za-z][\w-]*)/g)) {
+        named += 1;
+        const flag = match[1]!;
+        if (known.has(flag)) continue;
+        violations.push({ check: 'helper-commands', file, line: index + 1,
+          message: `"sync.mts ${flag}" names no command in tools/runtime/usage.mts — add it to COMMANDS and to sync.mts HANDLERS, or fix the call` });
+      }
+    });
+  }
+  for (const command of commands) {
+    if (command.internal) continue;
+    const token = new RegExp(`(?<![\\w-])${command.flag.replace(/[-]/g, '\\-')}(?![\\w-])`);
+    if (documents.some(({ body }) => token.test(body))) continue;
+    violations.push({ check: 'helper-commands', file: 'tools/runtime/usage.mts', line: 0,
+      message: `command ${command.flag} is in the usage but no bundle file names it — name it where the run calls it, or mark it internal` });
+  }
+  log.info('helper-commands', 'helper commands cross-checked', { named, commands: commands.length, violations: violations.length });
+  return violations;
 }
 
 /** The installed executable import closure cannot rely on the repository or packages. */

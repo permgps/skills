@@ -555,7 +555,7 @@ test('every memory anchor names a file the shipped bundle has, and the bundle ca
   });
 });
 
-test('preflight losing its memory read is the one finding, named on preflight', async () => {
+test('preflight losing its memory read is a memory finding named on preflight, and the call left behind is one the helper refuses', async () => {
   await withShippedCopy(async copy => {
     const preflight = path.join(copy, 'phases', '0-preflight.md');
     const body = await readFile(preflight, 'utf8');
@@ -563,10 +563,13 @@ test('preflight losing its memory read is the one finding, named on preflight', 
     await writeFile(preflight, body.split('sync.mts --memory-read').join('sync.mts'), 'utf8');
 
     const violations = await checkBundle(copy);
-    assert.equal(violations.length, 1, JSON.stringify(violations));
-    assert.equal(violations[0]?.check, 'memory');
-    assert.equal(violations[0]?.file, path.join('phases', '0-preflight.md'));
-    assert.match(violations[0]?.message ?? '', /nothing ever reads them/);
+    const memory = violations.filter(v => v.check === 'memory');
+    assert.equal(memory.length, 1, JSON.stringify(violations));
+    assert.equal(memory[0]?.file, path.join('phases', '0-preflight.md'));
+    assert.match(memory[0]?.message ?? '', /nothing ever reads them/);
+    // What is left is `sync.mts --run-dir <dir>`, which the helper refuses as unknown.
+    const calls = violations.filter(v => v.check !== 'memory');
+    assert.ok(calls.length > 0 && calls.every(v => v.check === 'helper-commands' && /"sync\.mts --run-dir" names no command/.test(v.message)), JSON.stringify(calls));
   });
 });
 
@@ -2192,3 +2195,74 @@ for (const anchor of RECOVERY_ANCHORS) {
     });
   });
 }
+
+// --- the bundle's helper calls and the helper's usage ------------------------
+
+async function shippedHelperDocuments(): Promise<Array<{ file: string; body: string }>> {
+  const root = fileURLToPath(new URL('../../skills/maestro/', import.meta.url));
+  const documents: Array<{ file: string; body: string }> = [];
+  const walk = async (relative: string): Promise<void> => {
+    for (const entry of await readdir(path.join(root, relative), { withFileTypes: true })) {
+      const next = path.join(relative, entry.name);
+      if (entry.isDirectory()) await walk(next);
+      else if (entry.name.endsWith('.md')) documents.push({ file: next, body: await readFile(path.join(root, next), 'utf8') });
+    }
+  };
+  await walk('');
+  return documents;
+}
+
+test('every helper call the shipped bundle writes is a command the usage lists, and every listed command is called', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  assert.deepEqual(checkHelperCommands(await shippedHelperDocuments()), []);
+});
+
+test('a helper call naming no command is refused with its file and line', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  const found = checkHelperCommands([...await shippedHelperDocuments(),
+    { file: 'phases/x.md', body: 'first line\nrun `node .maestro/sync.mts --plan-coverag 03 tasks/03.md`\n' }]);
+  assert.equal(found.length, 1);
+  assert.deepEqual({ ...found[0], message: '' }, { check: 'helper-commands', file: 'phases/x.md', line: 2, message: '' });
+  assert.match(found[0]!.message, /"sync\.mts --plan-coverag" names no command/);
+});
+
+test('a bare call, refresh\'s own flags and a command with its arguments are all accepted', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  const legal = [
+    'run `node .maestro/sync.mts` to refresh',
+    'node .maestro/sync.mts --no-open',
+    'node .maestro/sync.mts --reopen',
+    "node .maestro/sync.mts --publish <candidate> --land <NN> --expect '<last-updatedAt>'",
+    '`sync.mts --returns-check` is the mechanical half',
+  ].join('\n');
+  assert.deepEqual(checkHelperCommands([...await shippedHelperDocuments(), { file: 'phases/x.md', body: legal }]), []);
+});
+
+test('a command the usage lists but no bundle file names is refused, unless it is internal', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  const { COMMANDS, REFRESH_FLAGS } = await import('../../skills/maestro/tools/runtime/usage.mts');
+  const documents = await shippedHelperDocuments();
+  const extra = { flag: '--never-named', args: '', does: 'nothing' };
+  const found = checkHelperCommands(documents, [...COMMANDS, extra], REFRESH_FLAGS);
+  assert.equal(found.length, 1);
+  assert.match(found[0]!.message, /--never-named is in the usage but no bundle file names it/);
+  assert.deepEqual(checkHelperCommands(documents, [...COMMANDS, { ...extra, internal: true as const }], REFRESH_FLAGS), []);
+});
+
+test('a command named only bare, without the sync.mts prefix, still counts as named — and removing it is seen', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  const documents = await shippedHelperDocuments();
+  assert.ok(!documents.some(({ body }) => body.includes('sync.mts --import-evidence')), 'the fixture assumes --import-evidence is named bare');
+  const without = documents.map(({ file, body }) => ({ file, body: body.replaceAll('--import-evidence', '--import-something') }));
+  const found = checkHelperCommands(without);
+  assert.equal(found.length, 1);
+  assert.match(found[0]!.message, /--import-evidence is in the usage/);
+});
+
+test('a longer flag that merely starts with a command\'s name does not count as naming it', async () => {
+  const { checkHelperCommands } = await import('./bundle-integrity.ts');
+  const { REFRESH_FLAGS } = await import('../../skills/maestro/tools/runtime/usage.mts');
+  const found = checkHelperCommands([{ file: 'SKILL.md', body: 'use --plan-units-old here' }],
+    [{ flag: '--plan-units', args: '', does: '' }], REFRESH_FLAGS);
+  assert.equal(found.length, 1);
+});
