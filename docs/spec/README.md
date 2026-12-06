@@ -176,7 +176,10 @@ with the button that opens them.
 
 `bundle-integrity` takes a bundle directory and proves its structure: the
 frontmatter, every link, that no phase file reaches another, and that every phase
-and brief is reachable. It also proves that every brief under `prompts/` keeps its
+and brief is reachable. For Maestro it also proves that `SKILL.md` › *Recovery*
+names no phase file to re-read after a compaction except `phases/8-repair.md`,
+and that the condition limiting that re-read to a repair in flight is still
+there ([`phases.md`](phases.md), *Loading Rule* and *Recovery*). It also proves that every brief under `prompts/` keeps its
 субагент a leaf ([`phases.md`](phases.md), *A Субагент Is A Leaf*). The brief
 must carry the rule's sentence itself, matched with whitespace normalised so that
 re-wrapping a paragraph is not a failure. Unlike `viewer-ownership`, no marker is

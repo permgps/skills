@@ -432,19 +432,21 @@ rules**: the run state, `manifest.md`, `interfaces.md`, and the file of the phas
 it is actually in. Re-opening earlier phase files to "recover the thread" spends
 the context on rules already being executed, and the thread was never in them.
 
-**The repair rules are re-read while a repair is in flight.** During build,
-review and acceptance the phase file in hand is not `phases/8-repair.md`, yet the
-retry ceiling, the reopen of a `failed` таск on the user's words only, and the
-rule that an environment failure is never repaired live there and nowhere else.
+**The repair rules are re-read while a repair is in flight.** Repair has no
+стадия of its own: it runs inside build, review and acceptance, so after a
+compaction `currentStage` points at that стадия's file, not at
+`phases/8-repair.md`. Yet the retry ceiling and the reopen of a `failed` таск
+on the user's words only live there and nowhere else, and so does the whole
+environment rule, of which build and acceptance carry only the cases they meet.
 A compaction in the middle of a repair loop keeps the counters, which are in the
 state, and loses the reason to stop, which is not. So while any таск is in
 `repair` or `failed`, or a `verification.repairDispatches` entry is not yet
 settled, a resuming session re-reads that file too. The condition is what keeps
 the cost at zero: a run with no repair in flight re-reads exactly what it did
-before, and a run in the repair phase is already reading that file. An outside
-reading (2026-12-06) reported one task restarted five times over 8½ hours, each
-attempt ending in a written «STOP» followed by the next (the source's figures);
-the rule that forbids that is the one a long run forgets first.
+before. An outside reading (2026-12-06) reported one task restarted five times
+over 8½ hours, each attempt ending in a written «STOP» followed by the next (the
+source's figures); the rule that forbids that is the one a long run forgets
+first.
 
 **A прогон that stopped without finishing is recovered the same way, and never
 restarted.** A compaction is not the only thing a session does not survive, and
