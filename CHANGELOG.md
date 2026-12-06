@@ -14,6 +14,16 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **A failed таск flies again only on your word.** The repair phase said a
+  таск is retried at most twice, but nothing in the state held it: one
+  recorded прогон restarted a таск twelve times. Now a third restart is
+  refused at publish, a counter can never go down, and a `failed` таск moves
+  only in the write that records your words as a task-scoped
+  `limit_increase` (`taskId`, `attempts`). A new таск taking a failed таск's
+  requirement is refused too, since it is the same restart under another id.
+  The third failure now stops on a question in every mode, `full` included:
+  more attempts, a scope amendment, or closing incomplete. The dashboard shows
+  a reopened таск as «Перезапуски: 3 из 4 — лимит поднят вами». No contract bump.
 - **The plan gate stops when its findings stop halving, and a round costs
   less.** A прогон ran G3 for twenty-four rounds overnight. Its findings fell
   147, 102, 66, 66, 57, 40, 46 and then crept down to seven, every one new, so

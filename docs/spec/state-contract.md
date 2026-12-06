@@ -233,6 +233,17 @@ wrong, the таск outgrew a context and was relayed to a fresh one. Showing it
 beside the other two as though it were the same kind of number is how a long
 таск is read as a broken one.
 
+**The three counters only grow.** A write that lowers one is refused, from
+contract 2. From contract 6 the state also holds the retry ceiling the repair
+phase states: two restarts (`TASK_RETRY_CEILING`), plus the `attempts` of
+every task-scoped `limit_increase` naming the таск. A restart past the
+ceiling, a `failed` таск moving without such a raise in the same write, and a
+таск first published after another failed that takes its requirement are each
+refused — [verification.md](verification.md#defects-attempts-and-strategy-reviews),
+rule 6. These are transition rules only, so a state already published with a
+third restart stays valid while its counter does not grow. No contract version
+moved: the raise is a scope on an existing decision kind, and no value set widened.
+
 **`debt` is what the прогон owes the user and has not settled**, and it is
 written as it is decided rather than assembled at the end: a card that reads
 zero for the whole run is a claim nobody checked. `emptyEnv` holds variable

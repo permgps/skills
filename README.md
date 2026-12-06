@@ -547,6 +547,7 @@ alone — you see «R03 — оплата картой», not «R03».
 | An irreversible or outward-facing action | deploy, publish, pay, message someone, delete data, rewrite history | all, `full` included (S4) | allow or refuse that one action |
 | A scope amendment | the build shows a requirement cannot be built as specified | all | accept the amendment, or change what you asked for |
 | Raising the repair limit | a strategy review asks for more attempts | all | your exact words authorise it; a forecast of what will close comes with the question |
+| A таск failed its third attempt | a таск spent its two restarts | all, `full` included | more attempts for that таск, in your own words (its counters are kept, its limit is raised); amend the scope of its requirement; or close the run incomplete |
 | Closing with residual findings | acceptance ends with findings left | all | accept the residual set shown (the run closes `closed_with_exceptions`), or keep repairing |
 | Someone else holds the run | the state carries another session's token | all | continue it, or wait — the run cannot tell a live session from a dead one |
 | Commits on another branch | a resumed run finds a таск's lost commits on another local branch — see [Resuming An Interrupted Run](#resuming-an-interrupted-run) | all | switch back to that branch, or let the run rebuild the таск |
@@ -557,8 +558,8 @@ alone — you see «R03 — оплата картой», not «R03».
 
 While the run waits on any of these, the dashboard says it is waiting for your
 reply rather than counting silence. A stop that asks nothing — a gate failing a
-third time, a таск failing its third attempt — shows the run as interrupted
-instead.
+third time, a credential found in a file already written — shows the run as
+interrupted instead.
 
 ## Talking To A Run In Progress
 

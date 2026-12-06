@@ -2370,10 +2370,248 @@ re-litigated:
   «split»). They are their numbers. The measurement item reports peak context
   per executor, and our thresholds come from our own runs.
 
+### Not From A Прогон: A Seventh Outside Reading — 2026-12-06
+
+Items from a seventh outside reading, made on 2026-12-06. It covers every change
+published since the sixth reading in the skill this one was rewritten from.
+Three releases landed between 2026-10-29 and 2026-11-05. The default branch had
+no later commits when this reading was made. They make ten changes, and they
+have one theme: **a run that cannot finish must stop instead of circling, and
+«done» must mean done.** The source reports two runs behind them. In one, a
+single task was restarted five times over 8½ hours of a 19-hour run, and each
+attempt ended with a written «STOP» followed by the next attempt. The other
+showed a green «done» while a gate was failing and no commits had been made.
+Those figures are the source's, and they are labelled that way here. The same
+label and the same rules apply as above: nothing is copied, each item is
+re-derived from our own specification, and the source is named nowhere, so D1
+holds. The filter of the second reading still applies.
+
+Most of the «done means done» half is already here. The state validator refuses
+`completed` without a passing G4. An exception closure needs the user's bounded
+acceptance of every open finding. Open promised work blocks closure, and the
+landing check refuses a commit it cannot verify. What this reading adds is the
+other half. Our caps on circling are written in prose, but nothing in the state
+holds them. A таск's `retries` and `repairs` are checked as counts, not against
+the ceiling of two that `phases/8-repair.md` states. A `failed` таск can go back
+to `running` with nothing recorded. G4 is the one gate with no round budget.
+
+Order: the two caps first, because they bound the run's cost and its length.
+Then the git probe, which is cheap and fails a run in its first minute instead
+of its first hour. The last three are small and independent.
+
+- [x] **A Failed Таск Flies Again Only On The User's Word** — make the retry
+  ceiling and the stop after it something the state holds, not something the
+  orchestrator has to remember.
+  - **Gap:** `phases/8-repair.md` says «a таск is retried at most twice» and
+    that the third failure stops the run with `interruptedAt`. In the state,
+    `tasks[].retries` and `tasks[].repairs` are checked only as non-negative
+    counts (`state/validate.mts`), so a third retry publishes cleanly. Nothing
+    stops a counter from going down between two publishes, and nothing refuses
+    a `failed` таск moving back to `queued` or `running`. The per-finding
+    `repairLimits` budget is enforced, but it counts repair attempts by
+    finding. A fresh restart of the whole таск is outside it, so the loop the
+    source reports, written stop and then the next attempt, would pass every
+    check here.
+  - **Scope:**
+    1. **The ceiling is held on publish.** A candidate whose таск has
+       `retries > 2` is refused. So is a decrease in `retries`, `repairs` or
+       `handoffs` from the previous published state. The comparison runs where
+       the existing previous-to-next transition checks run.
+    2. **`failed` is terminal unless the user reopens it.** A таск that leaves
+       `failed` needs a decision in `verification.decisions[]` that names that
+       таск and carries the user's exact words, as `limit_increase` already
+       does for a repair budget. The plan settles one thing: a new decision kind
+       (`task_reopen`), or `limit_increase` extended with a task scope. Counters
+       are **never zeroed**. The decision raises that таск's ceiling by the
+       number of attempts the user agreed to, and the dashboard shows both
+       counts. Same rule as the repair budget: history is kept and a budget is
+       raised only on the user's words, never reset.
+    3. **A reopen is not routed around.** `references/failure-modes.md` gets
+       one row covering three patterns: a stop that is written and then followed
+       by another attempt, a new таск carrying a failed таск's `R##` with the
+       same goal, and a reopen decision whose words the user never said. G3
+       already refuses a requirement mapped twice. The plan checks whether a
+       replacement таск cut after the plan gate goes through that check, and
+       closes the gap if it does not.
+    4. **The question is asked in every mode.** A run stopped on a failed таск
+       asks with `awaiting.kind` `repair-limit`, the kind the repair budget
+       already uses. That includes `full` mode: S-rules do not lose there.
+  - **Acceptance evidence:** validator fixtures: a third retry is refused, a
+    decreasing counter is refused, and `failed → running` without a decision
+    is refused. With a decision quoting the user it passes, and the counters
+    keep their values. A dashboard snapshot shows a reopened таск. Tests run
+    under `npm run check`.
+  - **Cost:** two transition rules and one decision kind in the runtime. One
+    paragraph in `phases/8-repair.md` and one row in `failure-modes.md`. The
+    state contract gains a version only if the plan picks a new decision kind.
+
+- [ ] **Acceptance Has A Round Budget** — give G4 the bound G1–G3 already have,
+  so that each new blind look cannot open another repair cycle.
+  - **Gap:** `phases/7-acceptance.md` › *When It Does Not Go That Way* reruns
+    acceptance after repair and appends a round. It stops only when *one*
+    disagreement survives two repairs. A second round that finds a *different*
+    disagreement starts a new cycle. `docs/spec/gates.md` gives G1–G3 a
+    60-round budget and G3 a stall check, but G4 has neither. The total repair
+    budget bounds executor attempts, not acceptance readings. Each reading is a
+    full blind pass over a running build, the most expensive reading in a run.
+  - **Scope:** this is our own variant, not the source's. The source rechecks
+    only the rows that drifted. Here the second round **stays a whole blind
+    reading**, because a fix can break a requirement that passed, and only a
+    whole reading sees that. What is bounded is what follows the reading:
+    1. G4 runs at most **two rounds per target revision**: the first, and one
+       after the repair of what it found. A scope amendment starts a new target
+       revision with its own budget.
+    2. What the second round finds, new or surviving, is not sent to repair.
+       It goes to the отчёт under *Disagreements*, and the run stops on a
+       question with the closure options the run already has: close
+       `closed_with_exceptions` on the user's bounded acceptance, close
+       `stopped_incomplete`, or one more round, granted only by the user's
+       words in a `limit_increase`-style decision. This is the same choice a
+       G1–G3 round budget offers.
+    3. A finding the environment caused, not the code, does not count toward
+       the budget and is never repaired. The startup classification in
+       `phases/7-acceptance.md` step 0–2 already routes it to setup or makes it
+       unavailable, and this item keeps that.
+    4. The validator refuses a third `acceptanceRounds` entry for one target
+       revision without the authorizing decision.
+  - **Acceptance evidence:** validator fixtures: a third round without a
+    decision is refused, and passes with one. A scope amendment resets the
+    budget. A disagreement found in round two leaves the run stopped on a
+    question, not in repair. `docs/spec/gates.md` gains a G4 row in its
+    round-budget table.
+  - **Cost:** one rule in the verification validator, and one paragraph each
+    in `phases/7-acceptance.md` and `docs/spec/gates.md`.
+
+- [ ] **Git Is Proven Writable Before The Briefing** — find out in preflight,
+  not at the first landing, that this machine will not let the run commit.
+  - **Gap:** the version-control probe in `phases/0-preflight.md` is
+    `git status`, which is a read. A repository the run can read but not write
+    passes it: an `index.lock` it cannot create, a read-only `.git`, or a
+    sandbox that refuses writes outside the working tree. The run then spends
+    the briefing, the spec, the plan and the first wave before the first
+    landing fails. Every rollback point, the landing check and the resume commit
+    check depend on commits.
+  - **Scope:**
+    1. The probe becomes a **write that leaves no trace**, made after the
+       `.gitignore` preflight step already writes. The plan settles which
+       command does this: one that has to take the index lock, against a path
+       the run already owns. The command and what git answered go into the
+       probe's record, like the other three probes.
+    2. A refusal **stops the run before the briefing** with `interruptedAt`.
+       The user gets one plain sentence quoting git's answer and what they
+       could change. The same stop is reached in every mode.
+    3. **The run never widens its own permissions to get past it**: no
+       turning off a sandbox, no re-running with escalation the user did not
+       grant, no `chmod` on `.git`. The plan decides whether this becomes an
+       S-row in `docs/spec/safety.md` or one line beside S4, since a widened
+       sandbox is an outward-facing change. The default is a line beside S4.
+    4. During the build, a commit git refuses (`index.lock`,
+       `Permission denied`, a sandbox error) is an **`environment` defect**
+       under `phases/8-repair.md` step 3, not a product defect. The таск stops
+       with the cause named, and no executor is re-dispatched for it.
+  - **Acceptance evidence:** a fixture project with a read-only `.git`, checked
+    in `docs/parity-verification.md` on this host, stops before the briefing
+    with git's message quoted. `npm run hosts` still finds every degradation's
+    home. One manual record on Codex, the host where the source met the problem,
+    when one is available, labelled with its date and version.
+  - **Cost:** one probe row and one paragraph in preflight, one sentence in
+    `phases/8-repair.md`, and the safety line. Nothing in the runtime.
+
+- [ ] **The Repair Rules Survive A Compaction** — re-read the file that holds
+  the stop rules while a repair is possible, because those rules are what a
+  long run forgets first.
+  - **Gap:** `SKILL.md` › *Recovery* re-reads the state, `manifest.md`,
+    `interfaces.md` and the file of the phase the run is in. During build,
+    review and acceptance that file is not `phases/8-repair.md`, but the
+    retry ceiling, the reopen rule above and the environment rule live there.
+    A compaction in the middle of a repair loop keeps the counters and loses
+    the reason to stop.
+  - **Scope:** one sentence in *Recovery*. In build, review and acceptance,
+    also re-read `phases/8-repair.md` when any таск is in `repair` or `failed`,
+    or a repair reservation is pending. The condition keeps the cost at zero
+    for a run with no repair in flight. `npm run bundle` keeps holding the
+    read-on-entry rule, and this is a named exception to it.
+  - **Acceptance evidence:** the bundle validator accepts the exception and
+    still refuses any other read-ahead.
+  - **Cost:** one sentence. Re-reading one phase file, only after a compaction,
+    only while a repair is in flight.
+
+- [ ] **A Closure With Exceptions Does Not Look Like A Clean One** — let the
+  header of a finished page tell a clean close from one the user accepted
+  with gaps, before anyone reads the notice.
+  - **Gap:** `docs/spec/dashboard.md` rows F1 and F2 give `completed` and
+    `closed_with_exceptions` the same `--accent` result line. The difference is
+    in the run notice's wording only («Закрыто с принятыми исключениями»), and
+    a reader glancing at the band sees the same colour for both.
+  - **Scope:** F2 takes the `--warn` tone for its band word and result line.
+    Under the header it names at most three of the accepted exceptions, each
+    quoted with its `R##`, then «и ещё N», then the user's authorizing words
+    from the decision. All of these come from `verification.decisions[]` and
+    the findings the page already reads. The page reads `state.js` and nothing
+    else, as before. `vocabulary.md` gains the labels in both languages. F1
+    and F3 are unchanged.
+  - **Acceptance evidence:** the dashboard validator's table rows for F2
+    updated. A snapshot fixture shows one, three and five exceptions, and the
+    authorizing words escaped.
+  - **Cost:** the viewer and its spec rows. No state change.
+
+- [ ] **An Unknown Helper Command Writes Nothing** — a mistyped flag or a
+  request for help never becomes a publish.
+  - **Gap:** `tools/sync.mts` `main()` dispatches on known first flags and
+    sends everything else to `refresh()`. That mirrors `state.js`, writes the
+    validation envelope, starts or reuses the viewer and opens the page. So
+    `--help`, `-h` or a mistyped `--plan-coverag` runs a publish and opens a
+    browser instead of failing. Nothing is lost today: the mirror copies a
+    state that was already valid. But a mistyped flag that looks like it
+    succeeded is how a check gets skipped without anyone noticing. The source
+    met the worse version of this: help text that recorded a passing gate.
+  - **Scope:** `--help`, `-h` and `help` print the usage, one line per command
+    with its arguments, and exit 0. A first argument that starts with `-` and
+    names no command prints that it is unknown, plus the usage, and exits 2.
+    Neither writes, mirrors, serves nor opens anything. A bare call keeps
+    meaning refresh, and so do `--no-open` and `--reopen`, which are refresh's
+    own flags.
+  - **Acceptance evidence:** tests: `--help` and an unknown flag leave the run
+    directory byte-identical and start no server. Every command the bundle
+    names appears in the usage, which `npm run bundle` cross-checks so that the
+    two cannot drift.
+  - **Cost:** one dispatch guard and a usage table in the helper.
+
+**Considered and declined in the same reading**, recorded so it is not
+re-litigated:
+- **no таск that only verifies.** Declined, because our verification-only
+  таски are a different thing. The source's case is an open-ended «confirm
+  readiness» or «run everything before install»: no finish line, so each run
+  finds the next timeout. Here a verification-only таск is the execution owner
+  of named checks. Each has its own C-ID, journey, fixture, oracle and cleanup
+  (`phases/4-plan.md`), and the task reader refuses one without them. A check
+  before an irreversible step is already a question under S4. Revisit if a
+  прогон shows a verification-only таск cycling on timeouts.
+- **`done` refused without a commit, and a closure refused while gates are red
+  or a commit is not in `HEAD`.** Already here. The landing check refuses an
+  unverifiable landing. `completed` requires a passing G4, open promised work
+  blocks closure, and the closure transition moves commits no longer on `HEAD`
+  into `lostCommits`.
+- **landing «as it is» only on the user's words.** Already here, as
+  `closed_with_exceptions` with an `accepted_exception` decision covering every
+  open finding and obligation. The page half is the fifth item above.
+- **a missing count is not taken as zero.** Already here. State counts are
+  required fields, not defaults, so a publish without one is refused.
+- **a dependency reference is not parsed for digits.** It does not apply here.
+  `blockedBy` holds task ids as strings, and the plan graph refuses a missing
+  prerequisite by its exact id.
+- **G1 follows the manifest, not the stage.** This was a defect in the source's
+  helper, and it does not apply here. G1's status is written at the gate and
+  checked against the verification record.
+- **an environment failure is not repaired.** Already here, as
+  `phases/8-repair.md` step 3 and the acceptance startup classification. The
+  git refusal case is added by the third item above.
+
 ## Completed
 
 | Milestone | Date |
 |-----------|------|
+| A Failed Таск Flies Again Only On The User's Word | 2026-12-06 |
 | One Event, One Turn | 2026-10-23 |
 | The Cut Is Sized By The Volume Of Change | 2026-10-23 |
 | A Run's Cost Is Measured From The Host's Own Log | 2026-10-23 |
