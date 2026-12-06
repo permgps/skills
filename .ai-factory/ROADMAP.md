@@ -2445,7 +2445,7 @@ of its first hour. The last three are small and independent.
     paragraph in `phases/8-repair.md` and one row in `failure-modes.md`. The
     state contract gains a version only if the plan picks a new decision kind.
 
-- [ ] **Acceptance Has A Round Budget** — give G4 the bound G1–G3 already have,
+- [x] **Acceptance Has A Round Budget** — give G4 the bound G1–G3 already have,
   so that each new blind look cannot open another repair cycle.
   - **Gap:** `phases/7-acceptance.md` › *When It Does Not Go That Way* reruns
     acceptance after repair and appends a round. It stops only when *one*
@@ -2611,6 +2611,7 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| Acceptance Has A Round Budget | 2026-12-06 |
 | A Failed Таск Flies Again Only On The User's Word | 2026-12-06 |
 | One Event, One Turn | 2026-10-23 |
 | The Cut Is Sized By The Volume Of Change | 2026-10-23 |
