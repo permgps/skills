@@ -10,13 +10,14 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { evaluateLogic, scriptBlock } from './dashboard-integrity.ts';
-import { activeContract10State, contract10State, contract6State, contract9State, correctedSourceAuditState, controlledState, defect, repairContract6State, strategyReview, v3Attempt, sourceVerifiedState, deferredScopeState, sha256, verifiedState } from '../state/fixtures/verification.ts';
+import { activeContract10State, contract10State, contract6State, contract9State, exceptionClosureState, correctedSourceAuditState, controlledState, defect, repairContract6State, strategyReview, v3Attempt, sourceVerifiedState, deferredScopeState, sha256, verifiedState } from '../state/fixtures/verification.ts';
 import { projectState } from '../state/projection.ts';
 import { parseStateSource } from '../state/read.ts';
 import { AWAITING_KINDS } from '../state/contract.ts';
 import { retrospectiveState } from '../state/fixtures/retrospective.ts';
 import { intermittentFixture } from '../state/fixtures/intermittent.mts';
 import { deriveVerification } from '../state/verification.ts';
+import { validateState } from '../state/validate.ts';
 import { finding } from '../state/fixtures/verification.ts';
 import { cleanCell, parseTables } from './spec-integrity.ts';
 
@@ -48,6 +49,12 @@ interface Logic {
   isClosedRun: (state: unknown) => boolean;
   resultOf: (state: unknown) => string | null;
   reportPathOf: (state: unknown) => string | null;
+  closureToneOf: (state: unknown) => string | null;
+  EXCEPTION_QUOTE_CAP: number;
+  EXCEPTIONS_SHOWN: number;
+  exceptionsOf: (state: unknown) => {
+    items: Array<{ requirementIds: string[]; text: string }>; more: number; words: string; decisions: number;
+  } | null;
   stripOf: (state: unknown) => Array<{
     id: string; status: string; current: boolean; from: string | null; until: string | null;
   }>;
@@ -3611,14 +3618,19 @@ test('F1: a closed contract-10 run shows its result and names its отчёт by 
   assert.equal(L.resultOf(state), state.result);
   assert.equal(L.reportPathOf(state), CLOSED_REPORT);
   assert.equal(L.conditionOf(state).condition, 'finished');
+  assert.equal(L.closureToneOf(state), null);
+  assert.equal(L.exceptionsOf(state), null);
 });
 
-test('F2: a run closed with exceptions shows its result and its отчёт too', () => {
-  const state = { ...contract10State(), outcome: 'closed_with_exceptions' };
+test('F2: a run closed with exceptions is finished in the warning tone, with its result, its отчёт and what was accepted', () => {
+  const state = exceptionClosureState(1);
+  assert.deepEqual(validateState(state), []);
   assert.equal(L.isClosedRun(state), true);
-  assert.equal(L.resultOf(state), contract10State().result);
+  assert.equal(L.resultOf(state), 'The menu is built; the cases it misses were accepted as they are.');
   assert.equal(L.reportPathOf(state), CLOSED_REPORT);
   assert.equal(L.conditionOf(state).condition, 'finished');
+  assert.equal(L.closureToneOf(state), 'excepted');
+  assert.ok(L.exceptionsOf(state), 'the accepted exceptions are named');
 });
 
 test('F3: a run that stopped incomplete shows its result under a failed band', () => {
@@ -3627,6 +3639,8 @@ test('F3: a run that stopped incomplete shows its result under a failed band', (
   assert.equal(L.resultOf(state), contract10State().result);
   assert.equal(L.reportPathOf(state), CLOSED_REPORT);
   assert.equal(L.conditionOf(state).condition, 'failed');
+  assert.equal(L.closureToneOf(state), null);
+  assert.equal(L.exceptionsOf(state), null);
 });
 
 test('F4: a closed contract-9 run has no result line, and its отчёт is still named', () => {
@@ -3689,6 +3703,150 @@ test('F11: a closed run reopened on the next poll shows neither line again', () 
   assert.equal(L.isClosedRun(reopened), false);
   assert.equal(L.resultOf(reopened), null);
   assert.equal(L.reportPathOf(reopened), null);
+});
+
+// --- a closure with exceptions does not look like a clean one ----------------
+// docs/spec/dashboard.md › A Finished Run Reads As A Report, the Tone and
+// exceptions column: up to three accepted exceptions, «и ещё N», then the
+// user's words, all from verification.decisions[] and the findings.
+
+const exceptionUi = (language: 'ru' | 'en'): Record<string, (...args: unknown[]) => string> =>
+  L.L10N[language]!['UI'] as unknown as Record<string, (...args: unknown[]) => string>;
+
+
+test('one accepted exception is named with its требование, the failing obligation beside it, and the user\'s words', () => {
+  const state = exceptionClosureState(1);
+  assert.deepEqual(validateState(state), []);
+  assert.deepEqual(plain(L.exceptionsOf(state)), {
+    items: [{ requirementIds: ['R01'], text: 'The menu misses case 1' },
+      { requirementIds: ['R01'], text: 'Pointer opens and closes the menu' }],
+    more: 0, words: 'Закрываем так, остальное потом', decisions: 1 });
+});
+
+test('three, five and seven accepted items: three are named and «и ещё N» counts the rest', () => {
+  // exceptionClosureState(n) accepts n findings and the failing obligation O-1.
+  for (const [findings, more] of [[2, 0], [4, 2], [6, 4]] as const) {
+    const state = exceptionClosureState(findings);
+    assert.deepEqual(validateState(state), [], `${findings} findings`);
+    const exceptions = L.exceptionsOf(state)!;
+    assert.equal(exceptions.items.length, L.EXCEPTIONS_SHOWN, `${findings} findings`);
+    assert.deepEqual(plain(exceptions.items.map(item => item.text)),
+      ['The menu misses case 1', 'The menu misses case 2', 'The menu misses case 3'].slice(0, 3)
+        .map((text, index) => index < findings ? text : 'Pointer opens and closes the menu'));
+    assert.equal(exceptions.more, more, `${findings} findings`);
+  }
+});
+
+test('the exception lines read the same in both languages, «и ещё N» only past three', () => {
+  assert.equal(exceptionUi('ru')['exceptionItem']!(['R01', 'R03'], 'Меню не открывается'), 'R01, R03 — «Меню не открывается»');
+  assert.equal(exceptionUi('en')['exceptionItem']!(['R01'], 'Menu stays shut'), 'R01 — “Menu stays shut”');
+  assert.equal(exceptionUi('ru')['exceptionItem']!([], 'Без требования'), '«Без требования»');
+  assert.equal(exceptionUi('ru')['exceptionsMore']!(2), 'и ещё 2');
+  assert.equal(exceptionUi('en')['exceptionsMore']!(2), 'and more: 2');
+  assert.equal(exceptionUi('ru')['exceptionsWords']!('Закрываем', 1), 'Принято вашими словами: «Закрываем»');
+  assert.equal(exceptionUi('ru')['exceptionsWords']!('Закрываем', 2), 'Принято вашими словами (последнее из 2 решений): «Закрываем»');
+  assert.equal(exceptionUi('en')['exceptionsWords']!('Close it', 2), 'Accepted in your words (the latest of 2 decisions): “Close it”');
+  assert.equal(exceptionUi('ru')['exceptionsLabel']!(), 'Принятые исключения:');
+  assert.equal(exceptionUi('en')['exceptionsLabel']!(), 'Accepted exceptions:');
+});
+
+test('a selected finding fixed since the decision is no longer named, and the count follows', () => {
+  const state = exceptionClosureState(4);
+  const record = state.verification!;
+  // F-2 is superseded by F-2b, which the same decision did not select: it is
+  // still a gap, and the validator refuses the closure until a decision covers it.
+  record.findings.push({ ...record.findings[1]!, id: 'F-2b', supersedes: 'F-2', description: 'Case 2, restated' });
+  record.acceptanceRounds[0]!.findingIds.push('F-2b');
+  record.decisions.push({ ...record.decisions[0]!, id: 'D-2', authorization: 'И это тоже принимаем',
+    presentedFindingIds: ['F-2b'], presentedObligationIds: [], selectedFindingIds: ['F-2b'], selectedObligationIds: [] });
+  assert.deepEqual(validateState(state), []);
+  const exceptions = L.exceptionsOf(state)!;
+  assert.deepEqual(plain(exceptions.items.map(item => item.text)),
+    ['The menu misses case 1', 'The menu misses case 3', 'The menu misses case 4']);
+  assert.equal(exceptions.more, 2, 'O-1 and F-2b follow; F-2 is gone');
+  assert.equal(exceptions.words, 'И это тоже принимаем', 'the latest contributing decision speaks');
+  assert.equal(exceptions.decisions, 2);
+});
+
+test('a decision whose every item is no longer outstanding does not count, nor lend its words', () => {
+  const state = exceptionClosureState(1, 'Первое решение');
+  const record = state.verification!;
+  record.findings.push({ ...record.findings[0]!, id: 'F-9', description: 'Gone since' });
+  record.findings.push({ ...record.findings[0]!, id: 'F-9b', supersedes: 'F-9', description: 'Gone since, restated' });
+  record.acceptanceRounds[0]!.findingIds.push('F-9', 'F-9b');
+  record.decisions.unshift({ ...record.decisions[0]!, id: 'D-0', authorization: 'Старые слова',
+    presentedFindingIds: ['F-9'], presentedObligationIds: [], selectedFindingIds: ['F-9'], selectedObligationIds: [] });
+  record.decisions[1] = { ...record.decisions[1]!, presentedFindingIds: ['F-1', 'F-9b'], selectedFindingIds: ['F-1', 'F-9b'] };
+  assert.deepEqual(validateState(state), []);
+  const exceptions = L.exceptionsOf(state)!;
+  assert.equal(exceptions.decisions, 1);
+  assert.equal(exceptions.words, 'Первое решение');
+  assert.deepEqual(plain(exceptions.items.map(item => item.text)), ['The menu misses case 1', 'Gone since, restated', 'Pointer opens and closes the menu']);
+});
+
+test('a long description is cut at a space before the cap and ends in an ellipsis; the user\'s words are never cut', () => {
+  const long = Array.from({ length: 60 }, (_, index) => `word${index}`).join(' ');
+  const words = 'Да, '.repeat(100).trim();
+  const state = exceptionClosureState(1, words);
+  state.verification!.findings[0]!.description = long;
+  assert.deepEqual(validateState(state), []);
+  const exceptions = L.exceptionsOf(state)!;
+  const text = exceptions.items[0]!.text;
+  assert.ok(text.endsWith('…'), text);
+  assert.ok(text.length <= L.EXCEPTION_QUOTE_CAP + 1, `${text.length}`);
+  assert.ok(long.startsWith(text.slice(0, -1)), 'the cut keeps a prefix of the words');
+  assert.ok(!text.slice(0, -1).endsWith(' ') && long[text.length - 1] === ' ', 'the cut falls on a space');
+  assert.equal(exceptions.words, words);
+});
+
+test('the user\'s words holding </script> come back byte for byte, for the page to write as text', () => {
+  const hostile = '<script>window.dev_mode=1</script></SCRIPT ><!--   ';
+  const state = exceptionClosureState(1, hostile);
+  state.verification!.findings[0]!.description = '<img src=x onerror=alert(1)>';
+  assert.deepEqual(validateState(state), []);
+  const exceptions = L.exceptionsOf(state)!;
+  assert.equal(exceptions.words, hostile.trim());
+  assert.equal(exceptions.items[0]!.text, '<img src=x onerror=alert(1)>');
+});
+
+test('an exception closure from contract 6 and 9 takes the tone and names its exceptions too', () => {
+  for (const base of [contract6State(), contract9State()]) {
+    const state = exceptionClosureState(2, 'Принимаем', base);
+    assert.deepEqual(validateState(state), [], `contract ${state.contractVersion}`);
+    assert.equal(L.closureToneOf(state), 'excepted');
+    assert.equal(L.exceptionsOf(state)!.items.length, 3);
+  }
+});
+
+test('a verification record the page cannot read keeps the tone and names nothing', () => {
+  for (const verification of [{ version: 3 }, { version: 3, decisions: 'all' }, null]) {
+    const state = { ...exceptionClosureState(1), verification };
+    assert.equal(L.closureToneOf(state), 'excepted', JSON.stringify(verification));
+    assert.equal(L.exceptionsOf(state), null, JSON.stringify(verification));
+  }
+});
+
+test('no exception tone or list on an active, interrupted, reopened or historical run', () => {
+  const reopened: Record<string, unknown> = { ...exceptionClosureState(1), lifecycle: 'active' };
+  delete reopened['finishedAt'];
+  for (const state of [activeContract10State(), { ...activeContract10State(), outcome: 'closed_with_exceptions' },
+    { ...activeContract10State(), interruptedAt: '2026-09-29T09:15:00Z' }, reopened, docFinished, docRunning]) {
+    assert.equal(L.closureToneOf(state), null);
+    assert.equal(L.exceptionsOf(state), null);
+  }
+});
+
+test('the header explanation names the warning tone for an exception closure only', () => {
+  const says = { ru: /предупрежда/, en: /warning/ } as const;
+  for (const language of ['ru', 'en'] as const) {
+    for (const register of ['normal', 'plain']) {
+      const where = `${language}/${register}`;
+      const excepted = L.explain('header', exceptionClosureState(1), NOW, [], register, language)[1]!;
+      const clean = L.explain('header', contract10State(), NOW, [], register, language)[1]!;
+      assert.match(excepted, says[language], where);
+      assert.doesNotMatch(clean, says[language], where);
+    }
+  }
 });
 
 test('closure on the band and closure for «Ваш ход» are the same predicate', () => {

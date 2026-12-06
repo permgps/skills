@@ -183,6 +183,15 @@
   #band-result { margin: .2rem 0 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
   .band-finished #band-result { color: var(--accent); }
   .band-failed #band-result { color: var(--fail); }
+  /* A closure the user accepted with gaps is finished, in the warning tone:
+     border, word and result line together, so a glance at the band no longer
+     reads it as a clean close. Declared after the finished rules so it wins. */
+  #band.band-excepted { border-left-color: var(--warn); }
+  .band-excepted #band-condition, .band-excepted #band-result { color: var(--warn); }
+  #band-exceptions { margin: .2rem 0 0; overflow-wrap: anywhere; }
+  #band-exceptions p { margin: .1rem 0 0; }
+  #band-exceptions-list { margin: .1rem 0 0; padding: 0; list-style: none; }
+  #band-exceptions-list li { margin: .1rem 0 0; }
   /* A long dir must wrap, never scroll the pane at 380 pixels. */
   #band-report { margin: .15rem 0 0; overflow-wrap: anywhere; }
   #band-report code { overflow-wrap: anywhere; }
@@ -405,6 +414,12 @@
         <b id="band-condition">—</b>
       </div>
       <p id="band-result" hidden></p>
+      <div id="band-exceptions" hidden>
+        <p id="band-exceptions-label"></p>
+        <ul id="band-exceptions-list"></ul>
+        <p class="sub" id="band-exceptions-more" hidden></p>
+        <p id="band-exceptions-words" hidden></p>
+      </div>
       <p class="sub" id="band-report" hidden></p>
       <p class="sub" id="band-caption"></p>
       <div class="bar"><i id="progress-fill" style="width:0%"></i></div>
@@ -667,6 +682,8 @@ globalThis.MAESTRO_LOGIC = (function () {
         oneWay: 'Необратимые изменения',
         stopReason: 'Причина остановки',
         report: 'Отчёт',
+        exceptions: 'Принятые исключения',
+        exceptionsWords: 'Принято вашими словами',
         holder: 'Метка прогона',
         quote: 'Вашими словами',
         checked: 'Как проверено',
@@ -923,6 +940,12 @@ globalThis.MAESTRO_LOGIC = (function () {
         tabAwaiting: '● Ждём вас',
         stopReasonLine: function (reason) { return L10N.ru.SCREEN.stopReason + ': ' + reason; },
         reportLine: function () { return L10N.ru.SCREEN.report + ': '; },
+        exceptionsLabel: function () { return L10N.ru.SCREEN.exceptions + ':'; },
+        exceptionItem: function (ids, quote) { return (ids.length ? ids.join(', ') + ' — ' : '') + '«' + quote + '»'; },
+        exceptionsMore: function (count) { return 'и ещё ' + count; },
+        exceptionsWords: function (words, decisions) {
+          return L10N.ru.SCREEN.exceptionsWords + (decisions > 1 ? ' (последнее из ' + decisions + ' решений)' : '') + ': «' + words + '»';
+        },
         holderLine: function (token, moment, plain) {
           return plain
             ? 'Прогон заняла сессия чата с меткой ' + token + ' — в ' + moment + '.'
@@ -1102,6 +1125,8 @@ globalThis.MAESTRO_LOGIC = (function () {
         oneWay: 'One-way changes',
         stopReason: 'Why it stopped',
         report: 'Report',
+        exceptions: 'Accepted exceptions',
+        exceptionsWords: 'Accepted in your words',
         holder: 'Run claim',
         quote: 'In your words',
         checked: 'How it was checked',
@@ -1331,6 +1356,12 @@ globalThis.MAESTRO_LOGIC = (function () {
         tabAwaiting: '● Waiting for you',
         stopReasonLine: function (reason) { return L10N.en.SCREEN.stopReason + ': ' + reason; },
         reportLine: function () { return L10N.en.SCREEN.report + ': '; },
+        exceptionsLabel: function () { return L10N.en.SCREEN.exceptions + ':'; },
+        exceptionItem: function (ids, quote) { return (ids.length ? ids.join(', ') + ' — ' : '') + '“' + quote + '”'; },
+        exceptionsMore: function (count) { return 'and more: ' + count; },
+        exceptionsWords: function (words, decisions) {
+          return L10N.en.SCREEN.exceptionsWords + (decisions > 1 ? ' (the latest of ' + decisions + ' decisions)' : '') + ': “' + words + '”';
+        },
         holderLine: function (token, moment, plain) {
           return plain
             ? 'A chat session marked ' + token + ' took this run at ' + moment + '.'
@@ -2868,6 +2899,85 @@ globalThis.MAESTRO_LOGIC = (function () {
     return '.maestro/' + state.dir + '/report.md';
   }
 
+  /**
+   * The tone a closed run's header takes on top of its condition, or `null`.
+   *
+   * A run closed `closed_with_exceptions` is finished, and the word stays
+   * «Завершён»: the condition says closed, never verified. What the tone adds
+   * is that it closed on the user's acceptance of gaps, so a glance at the band
+   * no longer reads it as a clean close. The word under the colour, and the
+   * exceptions block, say the same in words.
+   */
+  function closureToneOf(state) {
+    return isClosedRun(state) && state.outcome === 'closed_with_exceptions' ? 'excepted' : null;
+  }
+
+  /** The longest quote one exception keeps in the header; the отчёт has the rest. */
+  var EXCEPTION_QUOTE_CAP = 160;
+  /** How many accepted exceptions the header names before «и ещё N». */
+  var EXCEPTIONS_SHOWN = 3;
+
+  function capQuote(text) {
+    var flat = String(text).replace(/\s+/g, ' ').trim();
+    if (flat.length <= EXCEPTION_QUOTE_CAP) return flat;
+    var cut = flat.slice(0, EXCEPTION_QUOTE_CAP);
+    var space = cut.lastIndexOf(' ');
+    return (space > 0 ? cut.slice(0, space) : cut) + '…';
+  }
+
+  /**
+   * What a closure with exceptions accepted, for the header, or `null`.
+   *
+   * The items are the findings and obligations the user's `accepted_exception`
+   * decisions selected — decision order, findings before obligations, each once
+   * — that are still outstanding: a selected finding fixed since, or an
+   * obligation now passing, is no gap and is not named beside «принятые».
+   * At most three are named; `more` counts the rest. `words` are the latest
+   * contributing decision's `authorization`, whole: cutting the user's words
+   * can change what they said. `decisions` counts the contributing decisions,
+   * so the page can say older words exist.
+   *
+   * A record the page cannot read gives `null`: the tone still shows, and a
+   * half-read list would be a wrong one.
+   */
+  function exceptionsOf(state) {
+    if (closureToneOf(state) === null || !(state.contractVersion >= 4) || !state.verification) return null;
+    try {
+      var record = state.verification;
+      var open = new Set(unresolvedFindings(record).map(function (item) { return item.id; }));
+      var results = verificationOf(state).obligationResults;
+      var seen = new Set();
+      var items = [];
+      var contributing = [];
+      record.decisions.forEach(function (decision) {
+        if (!decision || decision.kind !== 'accepted_exception') return;
+        var before = items.length;
+        decision.selectedFindingIds.forEach(function (id) {
+          if (seen.has('f:' + id) || !open.has(id)) return;
+          var finding = record.findings.filter(function (item) { return item.id === id; })[0];
+          if (!finding) return;
+          seen.add('f:' + id);
+          items.push({ requirementIds: finding.requirementIds.slice(), text: capQuote(finding.description) });
+        });
+        decision.selectedObligationIds.forEach(function (id) {
+          if (seen.has('o:' + id) || results[id] === undefined || results[id] === 'passed') return;
+          var obligation = record.obligations.filter(function (item) { return item.id === id; })[0];
+          if (!obligation) return;
+          seen.add('o:' + id);
+          items.push({ requirementIds: obligation.requirementIds.slice(), text: capQuote(obligation.expectation) });
+        });
+        if (items.length > before) contributing.push(decision);
+      });
+      if (!items.length) return null;
+      var latest = contributing[contributing.length - 1];
+      return { items: items.slice(0, EXCEPTIONS_SHOWN), more: Math.max(0, items.length - EXCEPTIONS_SHOWN),
+        words: typeof latest.authorization === 'string' ? latest.authorization.trim() : '',
+        decisions: contributing.length };
+    } catch (error) {
+      return null;
+    }
+  }
+
   /** The four conditions the band can say, in the order vocabulary.md lists them. */
   var CONDITION_ORDER = ['working', 'waiting', 'finished', 'failed'];
 
@@ -3649,7 +3759,8 @@ globalThis.MAESTRO_LOGIC = (function () {
         outcome: condition.condition === 'failed'
           ? word + ': прогон закрыт без полного подтверждения' + (reason ? ' — причина: ' + reason : '') + '.'
           : word + ': прогон закрыт. «Завершён» не значит «проверен» — что подтверждено, говорит строка под полосой: '
-            + (runNotice(state, 'ru') || 'проверка не установлена.'),
+            + (runNotice(state, 'ru') || 'проверка не установлена.')
+            + (closureToneOf(state) === 'excepted' ? ' Цвет предупреждающий: прогон закрыт на вашем согласии с пробелами, а под строкой результата названы принятые исключения — какие и вашими словами.' : ''),
         interrupted: word + ': прогон прерван ' + formatMoment(state.interruptedAt) + ' и не закрыт.',
         awaiting: waiting ? L10N.ru.UI.awaitingNotice(waiting.kind, formatMoment(waiting.since), waiting.note) : '',
         stage: word + ': этап «' + label(L10N.ru.STAGE_LABEL, condition.stageId) + '» записан как сбой, и вас ни о чём не спросили.',
@@ -3910,7 +4021,8 @@ globalThis.MAESTRO_LOGIC = (function () {
       var why = {
         outcome: condition.condition === 'failed'
           ? word + ': работа остановлена, и до конца её не проверили' + (reason ? ' — причина: ' + reason : '') + '.'
-          : word + ': работа закрыта. Это значит «закрыта», а не «проверена»: что показала последняя проверка, написано в строке под полосой.',
+          : word + ': работа закрыта. Это значит «закрыта», а не «проверена»: что показала последняя проверка, написано в строке под полосой.'
+            + (closureToneOf(state) === 'excepted' ? ' Цвет предупреждающий, потому что вы согласились закрыть работу с недоделками; ниже названо, с какими, и вашими же словами.' : ''),
         interrupted: word + ': работа прервалась ' + formatMoment(state.interruptedAt) + ' и не была закрыта.',
         awaiting: waiting ? L10N.ru.UI.awaitingNotice(waiting.kind, formatMoment(waiting.since), waiting.note) : '',
         stage: word + ': шаг «' + label(L10N.ru.STAGE_LABEL, condition.stageId) + '» закончился сбоем.',
@@ -4172,7 +4284,8 @@ globalThis.MAESTRO_LOGIC = (function () {
         outcome: condition.condition === 'failed'
           ? word + ': the run closed without full verification' + (reason ? ' — the reason given: ' + reason : '') + '.'
           : word + ': the run is closed. Finished does not mean verified — the line under the band says what was: '
-            + (runNotice(state, 'en') || 'verification not established.'),
+            + (runNotice(state, 'en') || 'verification not established.')
+            + (closureToneOf(state) === 'excepted' ? ' The colour is the warning one: the run closed on your acceptance of gaps, and the lines under the result name the accepted exceptions — which, and in your words.' : ''),
         interrupted: word + ': the run was interrupted ' + formatMoment(state.interruptedAt) + ' and never closed.',
         awaiting: waiting ? L10N.en.UI.awaitingNotice(waiting.kind, formatMoment(waiting.since), waiting.note) : '',
         stage: word + ': the stage «' + label(L10N.en.STAGE_LABEL, condition.stageId) + '» is recorded as failed, and nothing has been asked of you.',
@@ -4436,7 +4549,8 @@ globalThis.MAESTRO_LOGIC = (function () {
       var why = {
         outcome: condition.condition === 'failed'
           ? word + ': the work was stopped before it could all be checked' + (reason ? ' — the reason given: ' + reason : '') + '.'
-          : word + ': the work is closed. That means closed, not checked: what the last check found is written in the line under the band.',
+          : word + ': the work is closed. That means closed, not checked: what the last check found is written in the line under the band.'
+            + (closureToneOf(state) === 'excepted' ? ' The colour is a warning because you agreed to close the work with gaps left; below it says which ones, in your own words.' : ''),
         interrupted: word + ': the work broke off ' + formatMoment(state.interruptedAt) + ' and was never closed.',
         awaiting: waiting ? L10N.en.UI.awaitingNotice(waiting.kind, formatMoment(waiting.since), waiting.note) : '',
         stage: word + ': the step «' + label(L10N.en.STAGE_LABEL, condition.stageId) + '» ended in a failure.',
@@ -4957,6 +5071,10 @@ globalThis.MAESTRO_LOGIC = (function () {
     isClosedRun: isClosedRun,
     resultOf: resultOf,
     reportPathOf: reportPathOf,
+    closureToneOf: closureToneOf,
+    EXCEPTION_QUOTE_CAP: EXCEPTION_QUOTE_CAP,
+    EXCEPTIONS_SHOWN: EXCEPTIONS_SHOWN,
+    exceptionsOf: exceptionsOf,
     stripOf: stripOf,
     IN_FLIGHT_CAP: IN_FLIGHT_CAP,
     inFlightOf: inFlightOf,
@@ -5433,7 +5551,8 @@ globalThis.MAESTRO_VALIDATION_SNAPSHOT = null;
    */
   function renderBand(state) {
     var condition = L.conditionOf(state);
-    el('band').className = 'band band-' + condition.condition;
+    el('band').className = 'band band-' + condition.condition
+      + (L.closureToneOf(state) === 'excepted' ? ' band-excepted' : '');
     text('band-condition', L.label(T.CONDITION, condition.condition));
 
     // After closure: the run's own sentence, then where its отчёт is. The path
@@ -5450,6 +5569,21 @@ globalThis.MAESTRO_VALIDATION_SNAPSHOT = null;
       put(report, 'code', reportPath);
     }
     report.hidden = reportPath === null;
+
+    // What a closure with exceptions accepted, and in whose words. The run
+    // notice keeps the counts; this names the items. Text only: a finding's
+    // description and the user's words are written, never parsed as markup.
+    var exceptions = L.exceptionsOf(state);
+    var list = clear(el('band-exceptions-list'));
+    text('band-exceptions-label', exceptions ? T.UI.exceptionsLabel() : '');
+    (exceptions ? exceptions.items : []).forEach(function (item) {
+      put(list, 'li', T.UI.exceptionItem(item.requirementIds, item.text));
+    });
+    text('band-exceptions-more', exceptions && exceptions.more > 0 ? T.UI.exceptionsMore(exceptions.more) : '');
+    el('band-exceptions-more').hidden = !exceptions || exceptions.more === 0;
+    text('band-exceptions-words', exceptions && exceptions.words !== '' ? T.UI.exceptionsWords(exceptions.words, exceptions.decisions) : '');
+    el('band-exceptions-words').hidden = !exceptions || exceptions.words === '';
+    el('band-exceptions').hidden = exceptions === null;
 
     var progress = L.overallProgress(state);
     text('band-caption', T.UI.bandCaption(progress.percent));

@@ -407,3 +407,37 @@ export const contract10State = (): ReturnType<typeof contract6State> => asContra
 
 /** The contract-10 run while it is still building: no result yet. */
 export const activeContract10State = (): ReturnType<typeof contract6State> => asContract10(activeContract9State());
+
+/**
+ * A delivery closed `closed_with_exceptions`: the menu check failed, `count`
+ * open findings stand against R01, and one user decision accepts every one of
+ * them and the failing obligation. Built over any closed contract-6+ state, so
+ * the page's exception list is tested on what a real run could publish.
+ */
+export function exceptionClosureState(
+  count: number,
+  authorization = 'Закрываем так, остальное потом',
+  base: ReturnType<typeof contract6State> = contract10State(),
+): ReturnType<typeof contract6State> {
+  const state = structuredClone(base);
+  const record = state.verification!;
+  record.executions[0]!.result = 'failed';
+  record.executions[0]!.failureCause = 'product';
+  record.executions[0]!.assertions = record.executions[0]!.assertions.map(item => ({ ...item, result: 'failed' as const }));
+  const ids = Array.from({ length: count }, (_, index) => `F-${index + 1}`);
+  record.findings.push(...ids.map((id, index) => finding(id, {
+    origin: 'independent', description: `The menu misses case ${index + 1}`,
+  })));
+  record.decisions.push({ id: 'D-1', kind: 'accepted_exception', authorizedBy: 'user',
+    authorizedAt: state.finishedAt!, authorization,
+    presentedFindingIds: [...ids], presentedObligationIds: ['O-1'],
+    selectedFindingIds: [...ids], selectedObligationIds: ['O-1'] });
+  record.acceptanceRounds[0]!.findingIds = [...ids];
+  record.acceptanceRounds[0]!.requirementResults = { R01: 'failed' };
+  record.acceptanceRounds[0]!.g4 = 'failed';
+  state.gates[3]!.status = 'failed';
+  state.outcome = 'closed_with_exceptions';
+  // A sentence says "verified" only for a completed outcome (dashboard.md).
+  if (state.result !== undefined) state.result = 'The menu is built; the cases it misses were accepted as they are.';
+  return state;
+}

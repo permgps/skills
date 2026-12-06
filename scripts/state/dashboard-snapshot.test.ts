@@ -7,6 +7,8 @@ import vm from 'node:vm';
 
 import { mirror, mirrorValidation } from '../../skills/maestro/tools/runtime/dashboard.mts';
 import { validationEnvelope } from '../../skills/maestro/tools/runtime/publication.mts';
+import { exceptionClosureState } from './fixtures/verification.ts';
+import { validateState } from './validate.ts';
 
 const ASSET = path.resolve(import.meta.dirname, '../../skills/maestro/assets/dashboard.html');
 const HOSTILE = '<script>window.dev_mode=1</script></SCRIPT ><!--   ';
@@ -108,5 +110,18 @@ test('a validation end marker inside a refusal message survives the next rewrite
     assert.equal(sandbox['PWNED'], undefined, 'a refusal message ran as code');
     assert.deepEqual(sandbox['MAESTRO_VALIDATION_SNAPSHOT'], second);
     assert.equal(page.match(/maestro:validation:end/g)?.length, 1, 'a stale tail of the old envelope stayed in the page');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('a closure whose accepted words hold </script> stays inside the snapshot script and round-trips', async () => {
+  const dir = await scratch();
+  try {
+    const state = exceptionClosureState(5, HOSTILE);
+    assert.deepEqual(validateState(state), []);
+    assert.equal(await mirror(dir, JSON.stringify(state)), true);
+    const page = await readFile(path.join(dir, 'dashboard.html'), 'utf8');
+    const body = inlineScript(page, 'snapshot');
+    assert.match(body, /maestro:snapshot:end/, 'the snapshot script was cut short');
+    assert.deepEqual(evaluate(body)['MAESTRO_SNAPSHOT'], JSON.parse(JSON.stringify(state)));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
