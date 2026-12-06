@@ -3605,7 +3605,7 @@ test('the plain requirement-list explanation, composed from live data, says no s
 });
 
 // --- a finished run reads as a report ----------------------------------------
-// F1–F11 of docs/spec/dashboard.md › A Finished Run Reads As A Report: what a
+// F1–F12 of docs/spec/dashboard.md › A Finished Run Reads As A Report: what a
 // closed run shows under the condition word, and where «Ваш ход» goes.
 
 const docFinished = parseStateSource(await readFile('docs/assets/state-finished.fixture.js', 'utf8'));
@@ -3818,7 +3818,7 @@ test('an exception closure from contract 6 and 9 takes the tone and names its ex
   }
 });
 
-test('a verification record the page cannot read keeps the tone and names nothing', () => {
+test('F12: a verification record the page cannot read keeps the tone and names nothing', () => {
   for (const verification of [{ version: 3 }, { version: 3, decisions: 'all' }, null]) {
     const state = { ...exceptionClosureState(1), verification };
     assert.equal(L.closureToneOf(state), 'excepted', JSON.stringify(verification));

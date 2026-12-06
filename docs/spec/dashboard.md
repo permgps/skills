@@ -124,6 +124,15 @@ border and the colour of its word: working `--info`, waiting `--warn`, finished
 tokens keep the contrast they already have in both themes. The script sets a
 class and the stylesheet owns the colour.
 
+**A closure with exceptions is finished in the warning tone.** A run closed
+`closed_with_exceptions` keeps the condition `finished` and the word
+«Завершён», but its border, its word and its result line take `--warn`
+instead of `--accent`. Otherwise a glance at the band could not tell a clean
+close from one the user accepted with gaps; the run notice said so in words
+only. The tone is decided by `closureToneOf`, which adds the class
+`band-excepted` beside `band-finished`. The colour still does not speak
+alone: the exceptions block under the result line names what was accepted.
+
 **The bar and its caption** carry the share of the road from the rule in *The
 Numbers Are Computed, Never Stored*. The percent is printed once, in the
 caption «Прогресс проекта — N%».
@@ -178,7 +187,8 @@ run (C3) is not closed: it may still be resumed.
 **The result line.** Under the condition word, the прогон's own sentence about
 what now exists, from `result` (contract 10, [`state-contract.md`](state-contract.md)),
 trimmed and printed as written. It takes **the band's colour**: `--accent`
-under «Завершён», `--fail` under «Сбой». A finished-coloured line under a
+under «Завершён», `--warn` under «Завершён» for a closure with exceptions,
+`--fail` under «Сбой». A finished-coloured line under a
 failed word would contradict the word above it. The stop reason stays in the
 notice; the line does not replace it. The sentence names what was built and
 says "verified" only for a `completed` outcome — «Завершён» says closed, never
@@ -194,22 +204,55 @@ closing publish comes before `report.md` is written, and a
 `closed_with_exceptions` closure publishes on the user's answer and writes the
 отчёт after, into the same `dir` — so the page never says the file exists.
 
-| # | State | Condition | Result line | Report line | «Ваш ход» |
-|---|---|---|---|---|---|
-| F1 | contract 10, closed `completed`, `result` set | finished | shown, `--accent` | `.maestro/<dir>/report.md` | under the header |
-| F2 | contract 10, closed `closed_with_exceptions` | finished | shown, `--accent` | shown | under the header |
-| F3 | contract 10, closed `stopped_incomplete`, `stopReason` set | failed | shown, `--fail`; the stop reason stays in the notice | shown | under the header |
-| F4 | contract 7–9, closed | as C1/C2 | none (no field) | shown | under the header |
-| F5 | contract 4–6, closed (no `dir`) | as C1/C2 | none | none | under the header |
-| F6 | below 4, `finishedAt` set (both doc fixtures) | finished | none | none | under the header |
-| F7 | active, any contract | C3–C6 | none, even if a malformed state carries one | none | under the cards |
-| F8 | not closed, `interruptedAt` set | failed | none | none | under the cards |
-| F9 | closed, `dir` absent, malformed, or still ending in `--wip` | as C1/C2 | per `result` | none | under the header |
-| F10 | `result` not a string, or blank after trimming | — | none | per `dir` | per closure |
-| F11 | closed, then reopened (next poll is active) | C3–C6 | gone | gone | back under the cards, focus kept |
+| # | State | Condition | Result line | Report line | Tone and exceptions | «Ваш ход» |
+|---|---|---|---|---|---|---|
+| F1 | contract 10, closed `completed`, `result` set | finished | shown, `--accent` | `.maestro/<dir>/report.md` | the condition's own; no exceptions | under the header |
+| F2 | contract 10, closed `closed_with_exceptions` | finished | shown, `--warn` | shown | `--warn` border and word; up to three accepted exceptions, «и ещё N», the user's words | under the header |
+| F3 | contract 10, closed `stopped_incomplete`, `stopReason` set | failed | shown, `--fail`; the stop reason stays in the notice | shown | the condition's own; no exceptions | under the header |
+| F4 | contract 7–9, closed | as C1/C2 | none (no field) | shown | as F2 for `closed_with_exceptions`, else as F1/F3 | under the header |
+| F5 | contract 4–6, closed (no `dir`) | as C1/C2 | none | none | as F4 | under the header |
+| F6 | below 4, `finishedAt` set (both doc fixtures) | finished | none | none | the condition's own (no outcome); no exceptions | under the header |
+| F7 | active, any contract | C3–C6 | none, even if a malformed state carries one | none | none, even if a malformed state carries an outcome | under the cards |
+| F8 | not closed, `interruptedAt` set | failed | none | none | none | under the cards |
+| F9 | closed, `dir` absent, malformed, or still ending in `--wip` | as C1/C2 | per `result` | none | per outcome | under the header |
+| F10 | `result` not a string, or blank after trimming | — | none | per `dir` | per outcome | per closure |
+| F11 | closed, then reopened (next poll is active) | C3–C6 | gone | gone | gone | back under the cards, focus kept |
+| F12 | closed `closed_with_exceptions`, verification record unreadable | finished | per `result` | per `dir` | `--warn` tone; no exceptions block | under the header |
 
 The page does not re-check the version of `result`: the validator owns that
 rule, and the page shows what a closed state carries.
+
+**The exceptions block.** Under the result line of a `closed_with_exceptions`
+closure, before the отчёт line: «Принятые исключения:», then one line per
+exception, then «и ещё N», then «Принято вашими словами: «…»». Everything comes
+from `verification.decisions[]`, `findings[]` and `obligations[]`; the page
+still reads `state.js` and nothing else, and no state field was added for it.
+`exceptionsOf` decides it:
+- **What counts.** The findings and obligations an `accepted_exception`
+  decision selected, in decision order, a decision's findings before its
+  obligations, each once — and only those still outstanding: a finding still
+  unresolved, an obligation of the current target whose result is not
+  `passed`. A selected item fixed since is no gap and is not named beside
+  «принятые». The validator refuses this outcome with nothing outstanding.
+- **One line each:** the item's требование ids, an em dash, then the finding's
+  `description` or the obligation's `expectation` in quotes
+  («R01, R03 — «…»»). An item naming no требование is the quote alone. A quote
+  longer than 160 characters is cut at the last space before the limit and ends
+  «…»; the отчёт carries the whole set.
+- **At most three** are named. «и ещё N» counts the rest, and shows only when
+  there is a rest.
+- **The user's words** are the `authorization` of the latest decision that
+  contributed a named or counted item, whole: cutting the user's words can
+  change what they said. When more than one decision contributed, the line
+  adds «(последнее из N решений)», so older words are known to exist.
+- **What it adds to the run notice:** the notice counts (failed, incomplete, G4);
+  this block names the items and quotes who accepted them. Neither restates the
+  other.
+- A verification record that does not read gives no block, only the tone: a
+  half-read list would be a wrong one.
+
+Every line goes through `textContent`. A finding's description and the user's
+words are text the run carries, never markup.
 
 **«Ваш ход» moves in the DOM, not by CSS `order`.** Once closed, the region
 is the first child of `<main>`; otherwise it sits directly after the cards.
@@ -220,7 +263,10 @@ nothing, and the redraw's focus rule hands focus back across the one move.
 
 Each `header` explanation gains one line on a closed run, saying the line
 under the word is the прогон's own sentence and the path names the отчёт the
-page does not open; each `handover` explanation gains one saying the block
+page does not open. For a closure with exceptions its second paragraph adds one
+sentence: the colour is the warning one because the run closed on the user's
+acceptance of gaps, and the lines under the result name which, in the user's
+words; each `handover` explanation gains one saying the block
 sits under the header because it is the whole next step.
 
 ## Four Cards

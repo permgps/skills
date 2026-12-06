@@ -203,6 +203,10 @@ term, and a term with two homes drifts.
 | Необратимые изменения | One-way changes | Inward changes the user should know about before building on top: deletions, renames, migrations, major upgrades |
 | Причина остановки | Why it stopped | The reason a прогон stopped without full verification, as the прогон wrote it |
 | Отчёт | Report | Where a closed прогон's отчёт is, as a path the page names under the header and never opens |
+| Принятые исключения | Accepted exceptions | Under the header of a прогон closed with exceptions: up to three findings or obligations the user accepted and that are still outstanding, each with its требование ids |
+| и ещё | and more | After the accepted exceptions: how many more there are than the three named |
+| Принято вашими словами | Accepted in your words | The words with which the user accepted the exceptions, quoted whole from the latest decision that covers one — not the words a требование came from, which are «Вашими словами» |
+| последнее из | the latest of | Beside «Принято вашими словами» when more than one decision accepted an outstanding exception: «(последнее из N решений)» |
 | Метка прогона | Run claim | The short token a chat writes when it takes the прогон, shown only when the прогон has gone quiet for too long |
 | Вашими словами | In your words | The user's own words a требование came from, quoted in the language they were said in |
 | Как проверено | How it was checked | The checks behind one требование, each with its result |
@@ -267,7 +271,7 @@ What Is Happening*. The rows are in the order the page lists them, and
 |---|---|---|---|
 | `working` | Идёт работа | Working | Anything not below — including a chat that has gone silent, which the page cannot tell from a busy one |
 | `waiting` | Ждёт вас | Waiting for you | The прогон is stopped on a question to the user; this outranks a failed стадия |
-| `finished` | Завершён | Finished | The прогон closed with `completed` or `closed_with_exceptions`, or an old one wrote `finishedAt`. It says closed and never verified: whether the work was verified is the run notice's sentence. A closed run shows its result line in this colour |
+| `finished` | Завершён | Finished | The прогон closed with `completed` or `closed_with_exceptions`, or an old one wrote `finishedAt`. It says closed and never verified: whether the work was verified is the run notice's sentence. A closed run shows its result line in this colour; one closed `closed_with_exceptions` shows the word, border and result line in the warning colour instead, with its accepted exceptions under the result |
 | `failed` | Сбой | Failed | The прогон closed as `stopped_incomplete`, was interrupted, or a стадия failed with nobody asked. A closed run shows its result line in this colour |
 
 ## Requirement Progress

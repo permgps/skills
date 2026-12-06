@@ -14,6 +14,17 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **A closure with exceptions does not look like a clean one.** A run closed
+  `closed_with_exceptions` and a `completed` one gave the band the same accent
+  colour; only the run notice's wording told them apart. The page now keeps
+  the word «Завершён» and turns the border, the word and the result line to
+  the warning colour. Under the result it names up to three accepted
+  exceptions that are still outstanding, each with its требование ids, then
+  «и ещё N», then the user's words from the decision that accepted them —
+  read from `verification.decisions[]`, findings and obligations, written as
+  text only. `docs/spec/dashboard.md` gains a tone column and row F12;
+  `vocabulary.md` gains the four labels. Nothing changes in the state
+  contract or the runtime.
 - **The repair rules survive a compaction.** After a compaction a run re-read
   the state, `manifest.md`, `interfaces.md` and the file of the phase it was
   in. During build, review and acceptance that file is not

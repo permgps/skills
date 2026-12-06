@@ -283,7 +283,14 @@ Once a run is closed, the page answers what it left behind before anything
 else. Under the condition word the run's own sentence says what now exists —
 written at closure, from contract 10, in the run's language — in the band's
 colour: green under «Завершён», red under «Сбой», so a finished-looking line
-never sits under a failed word. Under it, «Отчёт: `.maestro/<dir>/report.md`»
+never sits under a failed word. A run you closed with exceptions —
+`closed_with_exceptions`, after you accepted the gaps shown — still says
+«Завершён», but its border, word and sentence turn the warning colour, and
+under the sentence it names what you accepted: up to three of the accepted
+findings and checks still outstanding, each with its требование ids, then «и ещё N» for the rest, then
+«Принято вашими словами» with the words you answered in. The notice under the
+band keeps the counts; the отчёт carries the whole list. Under all of that,
+«Отчёт: `.maestro/<dir>/report.md`»
 names where the отчёт is: the page composes that one path for you to open and
 never opens it itself, and at the moment of closure the file may appear a
 moment after the line. «Ваш ход» moves up to just under the header, because

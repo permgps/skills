@@ -882,7 +882,8 @@ is in [`docs/dashboard.md`](docs/dashboard.md).
 ![The dashboard during the build stage](docs/assets/dashboard-running.png)
 
 - **The band at the top** says what is happening: the прогон's condition as a
-  word and a colour — working, waiting for you, finished or failed — progress
+  word and a colour — working, waiting for you, finished or failed, and a
+  run closed with exceptions in the warning colour with what you accepted — progress
   across the whole прогон, the таски in flight by title, the eight stages with
   their clocks, and «Осталось», a range to acceptance that is never sharper than
   the прогоны it was measured from. See
