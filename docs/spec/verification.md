@@ -271,7 +271,7 @@ close.
 | readiness probe | `kind` (`source_identity` / `secrets_excluded` / `autoload` / `bootstrap` / `storage_and_cwd` / `database` / `listener` / `browser` / `write_boundary`), `result` (`passed` / `setup_failed` / `unavailable` / `not_applicable`), `evidenceIds[]`, `limitation?` | probe by trying the capability; captures under `evidence/<RD-N>/` |
 | extended `checks[]` | inherited fields plus `readinessProbes?` | plan; the probes this check's result depends on, besides `source_identity` |
 | extended `executions[]` | inherited fields plus `intermittent?`, `readinessId?`, `failureCause?` (`product` / `test` / `setup` / `unavailable_capability`) | executor returns, orchestrator imports; required for every non-inherited execution |
-| extended `decisions[]` | inherited fields plus `kind` (adds `limit_increase`), `strategyReviewId?`, `previousLimits?`, `limits?`, `forecast?` | repair; a raise needs the user's exact words |
+| extended `decisions[]` | inherited fields plus `kind` (adds `limit_increase`), `strategyReviewId?`, `previousLimits?`, `limits?`, `forecast?`, `taskId?`, `attempts?` | repair; a raise needs the user's exact words. With `taskId` it is a task raise: `attempts` more restarts for that failed таск, and none of the total-budget fields |
 | `defects[]` | `id`, `parentTaskId`, `rootFindingId`, `findingIds[]`, `causeClass` (`product` / `test` / `contract` / `evidence` / `environment`), `counterexample`, `repairCriteriaCheckIds[]`, `residualParentCriteria[]`, `status` (`open` / `verified` / `superseded`), `verifiedExecutionIds[]`, `supersedes?` | repair, before the attempt that targets it; only `status` and `verifiedExecutionIds` change, once |
 | extended `repairAttempts[]` | verification-2 attempt fields plus `outcome` (`defect_verified` / `still_failing` / `unavailable` / `prerequisite_blocked`), `defectId`, `repeatKind` (`first` / `same_action_failed` / `different_action_same_cause` / `new_cause_same_surface` / `prerequisite_blocked` / `coordination_correction`), `expectedProgress` (`defect_verified` / `scenario_verified` / `task_closure`), `readyUpstreamTaskIds[]`, `blockingPrerequisites[]`, `unlocksTaskIds[]`, `commit?` | repair; append after result |
 | `strategyReviews[]` | `id`, `at`, `trigger` (`batch_without_closure` / `same_cause_survived` / `budget_exhausted` / `limit_request`), `attemptIds[]`, `closedTaskIds[]`, `answers`, `decision` (`change_strategy` / `stop_incomplete` / `request_limit`), `nextApproach`, `dispatchId`, `returnId` | repair; a fresh strategy reviewer's actual return |
@@ -362,6 +362,19 @@ or the reproduction minimal is judgement.
    before a stopped closure. A raise follows a `request_limit` review and a
    `limit_increase` decision whose previous limits equal the published ones;
    the per-root limit never moves.
+6. A таск's `retries`, `repairs` and `handoffs` never decrease between two
+   writes (from contract 2). A таск may spend two restarts; its ceiling is two
+   plus the `attempts` of every task raise naming it, so a third restart
+   without one is refused at the write that records it, and so is a таск first
+   published past its ceiling. A `failed` таск leaves `failed` only in the
+   write that appends a task raise for it, and a task raise is appended only
+   for a таск that was `failed`. A task raise is the user's: `authorizedBy`
+   is `user`, `authorization` quotes their words, `attempts` is a whole
+   number of 1 or more. A таск first published after another is `failed`
+   never shares a requirement with it; the requirement goes on through the
+   failed таск reopened, or through the user's scope amendment. All of this is
+   checked between writes only: a state published earlier with a third
+   restart stays valid while its counter does not grow.
 
 ### Attribution and Dispatch
 

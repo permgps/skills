@@ -676,7 +676,26 @@ export interface VerificationDecisionV3 extends Omit<VerificationDecision, 'kind
   previousLimits?: RepairLimits;
   limits?: RepairLimits;
   forecast?: string;
+  /**
+   * A `limit_increase` scoped to one таск: the failed таск the user agreed to
+   * let fly again. Its presence makes the decision a task raise, which carries
+   * none of the total-budget fields above. A scope on the existing kind rather
+   * than a new kind, because a new kind widens a value set and would move
+   * `CONTRACT_VERSION`; the meaning is the same one, a budget raised only on
+   * the user's words and never reset.
+   */
+  taskId?: string;
+  /** How many more restarts the user granted that таск: a whole number, 1 or more. */
+  attempts?: number;
 }
+
+/**
+ * Restarts a таск may spend before it is `failed` and the run asks the user
+ * (`phases/8-repair.md`). A task-scoped `limit_increase` raises one таск's
+ * ceiling by its `attempts`; nothing lowers it and nothing zeroes the counter.
+ * The dashboard holds a copy, compared with this one by `npm run dashboard`.
+ */
+export const TASK_RETRY_CEILING = 2;
 
 /** The causal unit a bounded repair can close; the parent task closes only through review. */
 export interface Defect {

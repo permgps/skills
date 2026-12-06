@@ -25,11 +25,11 @@ import { createLogger } from '../shared/log.mts';
 import {
   DEFECT_CAUSES, DEFECT_STATUSES, EXPECTED_PROGRESS, FAILURE_CAUSES, READINESS_PROBE_KINDS,
   READINESS_PROBE_RESULTS, REPEAT_KINDS, SAME_CAUSE_REPEAT_KINDS, STRATEGY_DECISIONS, STRATEGY_TRIGGERS,
-  isMoment,
+  TASK_RETRY_CEILING, isMoment,
 } from './contract.mts';
 import type {
   CheckExecutionV3, Defect, ReadinessProbeKind, ReadinessRecord, RepairAttemptV2, RepairAttemptV3,
-  RepairDispatch, RepairLimits, RunState, TaskEntry, VerificationRecordV3,
+  RepairDispatch, RepairLimits, RunState, TaskEntry, VerificationDecisionV3, VerificationRecordV3,
 } from './contract.mts';
 import {
   activeControls, controlResult, deriveVerification, effectiveExecution, validateFingerprint,
@@ -51,6 +51,23 @@ const moment = (value: string): number => Date.parse(value);
 const FINISHED: readonly string[] = ['review', 'done'];
 const ANSWER_FIELDS = ['contractConsistent', 'dependenciesReady', 'environmentEvaluable',
   'detectorDistinguishes', 'rootCauseTargeted', 'taskClosable', 'nextChange'] as const;
+
+/** A `limit_increase` scoped to one таск rather than to the total repair budget. */
+export const isTaskRaise = (decision: VerificationDecisionV3): decision is VerificationDecisionV3 & { taskId: string } =>
+  decision.kind === 'limit_increase' && decision.taskId !== undefined;
+
+/**
+ * The restarts one таск may spend: the built-in ceiling plus every attempt the
+ * user granted it. Counted from the decisions, which are immutable once
+ * published, so a ceiling can only grow.
+ */
+export function taskRetryCeiling(state: RunState, taskId: string): number {
+  const record = state.verification;
+  if (!record || record.version !== 3) return TASK_RETRY_CEILING;
+  const granted = record.decisions.filter(isTaskRaise).filter(item => item.taskId === taskId)
+    .reduce((sum, item) => sum + (Number.isInteger(item.attempts) ? item.attempts! : 0), 0);
+  return TASK_RETRY_CEILING + granted;
+}
 
 export const isV3Attempt = (attempt: RepairAttemptV2 | RepairAttemptV3): attempt is RepairAttemptV3 =>
   'defectId' in attempt;
@@ -233,6 +250,11 @@ function validateClosureShape(value: Record<string, unknown>): VerificationViola
     const at = `verification.decisions[${index}]`;
     optionalText(`${at}.strategyReviewId`, row['strategyReviewId']);
     optionalText(`${at}.forecast`, row['forecast']);
+    optionalText(`${at}.taskId`, row['taskId']);
+    const attempts = row['attempts'];
+    if (attempts !== undefined && (typeof attempts !== 'number' || !Number.isInteger(attempts) || attempts < 1)) {
+      add(`${at}.attempts`, `attempts must be a whole number of restarts, 1 or more — got ${JSON.stringify(attempts)}; write how many more the user agreed to`);
+    }
     for (const name of ['previousLimits', 'limits']) {
       const limits = row[name];
       if (limits === undefined) continue;
@@ -496,7 +518,21 @@ export function validateClosureRecord(state: RunState): VerificationViolation[] 
   }
 
   // --- the budget: exhaustion and an authorized raise -----------------------------
-  for (const decision of record.decisions.filter(item => item.kind === 'limit_increase')) {
+  for (const decision of record.decisions.filter(isTaskRaise)) {
+    const at = `verification.decisions[${decision.id}]`;
+    const fail = (rule: string, message: string): void => add(at, message, { decisionId: decision.id, taskId: decision.taskId, rule });
+    if (!tasks.has(decision.taskId)) {
+      fail('task-raise-task', `a task raise names task ${decision.taskId}, which the plan does not hold; name the failed таск the user agreed to reopen`);
+    }
+    if (decision.attempts === undefined) fail('task-raise-attempts', 'a task raise records how many more restarts the user granted, as attempts');
+    if (decision.strategyReviewId !== undefined || decision.previousLimits !== undefined || decision.limits !== undefined) {
+      fail('task-raise-shape', 'a task raise carries taskId and attempts only; the total budget is raised by a separate limit_increase without taskId');
+    }
+    if (decision.authorizedBy !== 'user') fail('task-raise-user', 'only the user reopens a failed таск');
+    if (!decision.authorization.trim()) fail('task-raise-words', 'a task raise quotes the words the user said; write them into authorization');
+    log.debug('closure', 'task raise validated', { decisionId: decision.id, taskId: decision.taskId, attempts: decision.attempts });
+  }
+  for (const decision of record.decisions.filter(item => item.kind === 'limit_increase' && !isTaskRaise(item))) {
     const at = `verification.decisions[${decision.id}]`;
     const review = decision.strategyReviewId ? reviews.get(decision.strategyReviewId) : undefined;
     if (!review || review.decision !== 'request_limit') add(at, 'a limit raise answers a request_limit strategy review');
@@ -573,8 +609,76 @@ export function validateClosureTransition(previous: RunState, next: RunState): V
     }
   }
 
+  // --- a таск's counters only grow ------------------------------------------------
+  // Held from contract 2, where the counters are required. A counter that goes
+  // down between two publishes is a budget reset nobody authorized; the only
+  // way to more restarts is the user's task raise below, which leaves the
+  // counter where it is and raises the ceiling instead.
+  if (next.contractVersion >= 2) {
+    for (const task of next.tasks) {
+      const earlier = before.get(task.id);
+      if (!earlier) continue;
+      for (const counter of ['retries', 'repairs', 'handoffs'] as const) {
+        const was = earlier[counter];
+        const now = task[counter];
+        if (typeof was !== 'number' || typeof now !== 'number') continue;
+        log.debug('closure-transition', 'task counters compared', { taskId: task.id, counter, from: was, to: now });
+        if (now < was) {
+          add(`tasks[${task.id}].${counter}`, `task ${task.id} ${counter} went from ${was} to ${now}; counters are never zeroed — `
+            + 'more restarts come from the user\'s task-scoped limit_increase, which raises the ceiling and keeps the count',
+          { taskId: task.id, rule: 'counter-decreased', counter, from: was, to: now });
+        }
+      }
+    }
+  }
+
   if (next.contractVersion < 6 || !current || current.version !== 3 || !prior || prior.version === 1) return errors;
   const defects = new Map(current.defects.map(defect => [defect.id, defect]));
+
+  // --- a failed таск flies again only on the user's word --------------------------
+  // Transition rules only, never whole-state ones: a state the previous release
+  // published may already carry a third retry, and it must stay readable and
+  // republishable while its counter does not grow.
+  const appendedRaises = current.decisions.filter(isTaskRaise).filter(item => !prior.decisions.some(old => old.id === item.id));
+  for (const raise of appendedRaises) {
+    const status = before.get(raise.taskId)?.status;
+    if (status !== 'failed') {
+      add(`verification.decisions[${raise.id}]`, `task raise ${raise.id} names task ${raise.taskId}, which was ${status ?? 'absent'}; `
+        + 'a task raise answers a failed таск, after the run stopped on repair-limit', { decisionId: raise.id, taskId: raise.taskId, rule: 'raise-not-failed', status });
+    }
+  }
+  for (const task of next.tasks) {
+    const earlier = before.get(task.id);
+    const field = `tasks[${task.id}]`;
+    const ceiling = taskRetryCeiling(next, task.id);
+    if (typeof task.retries === 'number' && task.retries > ceiling
+      && (earlier === undefined || typeof earlier.retries !== 'number' || task.retries > earlier.retries)) {
+      add(`${field}.retries`, `task ${task.id} reached ${task.retries} restarts over its ceiling of ${ceiling}; mark it failed and `
+        + 'stop on repair-limit — only the user\'s task-scoped limit_increase lets it fly again',
+      { taskId: task.id, rule: 'retry-ceiling', retries: task.retries, ceiling });
+    }
+    if (earlier?.status === 'failed' && task.status !== 'failed') {
+      const raise = appendedRaises.find(item => item.taskId === task.id);
+      if (!raise) {
+        add(`${field}.status`, `task ${task.id} left failed for ${task.status} with no user decision; stop on repair-limit and `
+          + 'record the user\'s words in a task-scoped limit_increase in the same publish that requeues it',
+        { taskId: task.id, rule: 'failed-exit', to: task.status });
+      } else {
+        log.info('closure-transition', 'task reopened', { taskId: task.id, decisionId: raise.id, ceiling, retries: task.retries, to: task.status });
+      }
+    }
+    if (earlier !== undefined) continue;
+    // A таск that appears after the plan, sharing a requirement with a failed
+    // one, is the failed таск restarted under another id: G3 asks only that a
+    // требование has at least one таск, and it runs once, at the plan gate.
+    for (const failed of next.tasks.filter(other => other.status === 'failed' && other.id !== task.id)) {
+      const shared = task.requirementIds.filter(id => failed.requirementIds.includes(id));
+      if (shared.length === 0) continue;
+      add(`${field}.requirementIds`, `new task ${task.id} takes ${shared.join(', ')} from failed task ${failed.id}; reopen ${failed.id} `
+        + 'on the user\'s word, or let the user amend the scope of the requirement — a replacement таск is a restart under another id',
+      { taskId: task.id, rule: 'replacement', failedTaskId: failed.id, requirementIds: shared });
+    }
+  }
 
   // --- carried history -------------------------------------------------------------
   if (prior.version === 2) {
@@ -681,7 +785,7 @@ export function validateClosureTransition(previous: RunState, next: RunState): V
   if (now.perFinding !== was.perFinding) add('verification.repairLimits', 'the per-root repair limit never changes');
   if (now.total < was.total) add('verification.repairLimits', 'the total repair limit is not lowered');
   if (now.total > was.total) {
-    const raise = current.decisions.find(item => item.kind === 'limit_increase'
+    const raise = current.decisions.find(item => item.kind === 'limit_increase' && !isTaskRaise(item)
       && !prior.decisions.some(old => old.id === item.id)
       && isDeepStrictEqual(item.previousLimits, was) && isDeepStrictEqual(item.limits, now));
     if (!raise) add('verification.repairLimits', 'a raised limit needs a user-authorized limit_increase answering a request_limit strategy review');
