@@ -261,8 +261,10 @@ For each таск that returns done, in this order:
    phase's `environment` class: no executor is re-dispatched, the таск keeps
    its status and its return, and the прогон stops with `interruptedAt` and
    the sentence preflight step 4a gives, quoting git. On resume, send the same
-   `git add`, commit and `--land` again, with no new dispatch. Never widen
-   the прогон's own permissions to get past it.
+   `git add`, commit and `--land` again, with no new dispatch. That is the
+   one exception to never sending a refused command unchanged: what changed
+   is the user's environment, not the command. Never widen the прогон's own
+   permissions to get past it.
 
    **A таск whose return delivered no file has no commit.** A
    verification-only таск that only ran checks is the usual case: publish it at

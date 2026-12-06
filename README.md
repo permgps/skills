@@ -112,7 +112,7 @@ checking that its commits are still there.
   it creates the run, preflight runs `git add --dry-run --force` on the run's
   own manifest. That has to take git's index lock and stages nothing. If git
   refuses, because of a read-only `.git`, a leftover `index.lock` or a host
-  sandbox (Codex's default `workspace-write` sandbox refuses it), the run stops
+  sandbox (Codex CLI 0.163.0's default `workspace-write` sandbox refuses it), the run stops
   in its first minute in every mode. It quotes git's line and says what to
   change. Fix it and say «продолжай». Maestro never turns a sandbox off,
   escalates its own permissions, or deletes a lock it did not create.

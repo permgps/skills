@@ -136,8 +136,9 @@ Entry: a blocking finding, failed check or G4 disagreement against one parent
    superseding readiness record. A commit git refuses for a write reason
    (`index.lock`, `Permission denied`, `Read-only file system`,
    `Operation not permitted`, a sandbox) is `environment` too: the таск stops
-   with git's message named, it spends no attempt and no budget, and no
-   executor is re-dispatched for it. The repair's own landing meets it the way
+   with git's message named. The refusal spends no attempt and no budget beyond
+   the dispatch that already ran and returned, which is settled as it
+   returned, and no executor is re-dispatched for it. The repair's own landing meets it the way
    Разработка step 3 does. A defect that crosses таски goes back to the
    plan-consistency reader, briefed by
    [plan-consistency-reader.md](../prompts/plan-consistency-reader.md) with every

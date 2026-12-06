@@ -200,8 +200,11 @@ committed — the pathspecs keep whatever the user had staged where it was, and
 `-A` would take it. During Разработка there is no closing commit.
 
 A closing commit git refuses is said in one line, with git's first `fatal:`
-line and what the user can change, as preflight step 4a words it. The closure
-stands as published. Nothing is retried with wider permissions.
+line and what the user can change, as preflight step 4a words it. Then hand
+the user this step's two lines, filled in with `<dir>`, the memory file and
+any change folder, to run once git can write. The next прогон finds the last
+closure by that subject. The closure stands as published. Nothing is retried
+with wider permissions.
 
 <!-- maestro:degrades:version-control -->
 Where preflight found no version control, there is nothing to commit: say so
