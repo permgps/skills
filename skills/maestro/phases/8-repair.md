@@ -66,7 +66,11 @@ No full research/ records or producer notes enter its dispatch.
 - From Разработка: the task file, what the executor returned, and the handoff
   if it left one.
 - From Ревью: the same, plus the review's blocking finding as it was written.
-- From Приёмка: the same, plus the G4 disagreement and the `R##` it names.
+- From Приёмка: the same, plus the G4 disagreement and the `R##` it names —
+  only while its target revision has a round left after the one that found it:
+  the first of its two, or one more the user granted by a `limit_increase` with
+  `rounds`. What the last round within budget found never comes here; it stops
+  on the acceptance phase's question.
 - From a recorded divergence: the same, plus the `D##` as it was written, and
   what the таск it depends on actually built — that is what the divergence has
   to be made true against, and it is the reason this door opens after the last

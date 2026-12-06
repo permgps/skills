@@ -59,11 +59,15 @@ If startup fails, classify before routing:
    opens startup-defect with command/error/fingerprint/ownership/prerequisites.
    <!-- maestro:opens:startup-defect -->
 4. Missing owner first repairs task coverage. Dispatch bounded repair via the
-   resident router; it returns through review, relaunch and fresh acceptance.
+   resident router; it returns through review, relaunch and fresh acceptance,
+   within the round budget in *When It Does Not Go That Way*.
    The startup observation can fail its check; an unperformed blind pass is
    still missing, never fabricated. Report both observed failure and unchecked work.
 Valid: wrong import routes to owning task. Invalid: missing browser/service
 starts an import-edit retry loop, or failure merely stops without repair route.
+An environment cause is never repaired. A step-0 correction comes before the
+hand-over and appends no round. A round whose checks came back unavailable still
+counts toward the two-round budget in *When It Does Not Go That Way*.
 
 ### 2. Hand it over blind
 
@@ -316,6 +320,29 @@ re-reviewed, this phase runs again and appends a second round to the отчёт.
 disagreement that survives two repairs stops the прогон and is reported as one
 nobody could close.
 
+**G4 runs at most two rounds per target revision**: the first, and one after
+the repair of what it found. The second is still a whole blind reading, because
+a fix can break a требование that passed and only a whole reading sees that.
+What it finds, new or surviving, is **not sent to repair**. It goes to the
+отчёт's *Disagreements*, and the run stops on a question in every mode, `full`
+included: `awaiting.kind` `answer`, the note naming G4 and the count of open
+findings. Offer three answers and mark one with its reason:
+- close `closed_with_exceptions` on the user's acceptance of the set shown, the
+  `accepted_exception` below;
+- close `stopped_incomplete`;
+- one more round. Record it as one `limit_increase` decision: `kind`,
+  `targetRevision` (the revision being accepted), `rounds` (how many more the
+  user granted, usually 1), `authorizedBy: user`, and `authorization` holding
+  the user's exact words. Write it in the publish that answers the question,
+  before any repair is reserved.
+
+Publication refuses a third round of one revision without that decision, and
+any repair reserved once a revision's rounds are spent. Every round counts,
+including one that `supersedes` another. A scope amendment starts a new target
+revision with two rounds of its own. Below contract 6 there is no such decision.
+The budget holds there all the same, and the question offers only the two
+closures.
+
 If the user changes the target, append a `scope_amendment` decision with old
 and new target revisions and exact authorization, then verify the new target.
 If the user accepts residual nonconformance, append an `accepted_exception`
@@ -412,7 +439,9 @@ projection. Initial blind discovery keeps its existing withheld inputs.
 3. Complete selected isolated controls with the unchanged oracle. Keep expected
    defect-copy failures out of production execution history.
 4. Route reproducible startup defects and coverage omissions through repair,
-   review, then fresh affected acceptance. Missing capability remains unavailable.
+   review, then fresh affected acceptance, while the target revision has a round
+   left; after its last round they wait on the question in *When It Does Not Go
+   That Way*. Missing capability remains unavailable.
 5. Derive G4 and scope progress, append the actual round, and use that projection
    for final wording. Full/strict keeps every mandatory check.
 

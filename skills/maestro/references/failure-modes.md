@@ -54,6 +54,7 @@ it surfaced.
 | Thousands of identical errors from one run | Setup, not product. Preserve the run, record readiness, and fix the prerequisite. |
 | A green detector nobody has seen fail | It may pass on the broken build too. Qualify it: fail on the counterexample, pass after restore. |
 | A таск is restarted after a written «stop», a new таск carries a failed таск's `R##` with the same goal, or a reopen quotes words the user never said | The retry ceiling routed around. Stop on `repair-limit`, quote the user's actual words in a task-scoped `limit_increase`, and keep the counters; a replacement таск is the same restart under another id. |
+| Приёмка runs a third time on one target revision, a new round is marked as superseding the last, or a second-round disagreement is sent to repair | The acceptance round budget routed around. Write the отчёт and stop on the acceptance question. Only the user's words recorded as a `limit_increase` with `targetRevision` and `rounds` grant another round. A superseding round is still a reading. |
 | The next step is to ask for a bigger limit | More of the same strategy. The strategy review decides whether more attempts could close anything. |
 | An accepted finding is followed by another finding under the same requirement | The old selection did not include the new finding. Present and resolve the new identity separately. |
 

@@ -467,12 +467,12 @@ G3 also stops on that question when its findings stop halving (`trend` `stalled`
 **A gate is never passed with notes** — findings are acted on, or recorded as an explicit deferral
 against a requirement id, which itself changes that requirement's status.
 
-**G4 is the exception to the first sentence.** Приёмка re-run against the same
-манифест and the same build finds the same thing, so a failed G4 does not send
-its phase back. It sends sideways: the отчёт is written anyway — it is the record
-of what disagreed — and each disagreement travels to Repair through the таски
-carrying its `R##`. Приёмка runs again once the build has changed, and appends
-its round to the отчёт.
+**G4 is the exception to the first sentence.** Приёмка re-run against the same манифест and the same
+build finds the same thing, so a failed G4 does not send its phase back. It sends sideways: the отчёт is
+written anyway — it is the record of what disagreed — and each disagreement travels to Repair through the
+таски carrying its `R##`. Приёмка runs again once the build has changed, and appends its round to the
+отчёт. A target revision spends at most two rounds: what the second finds goes to the отчёт and to the
+question its phase file words, never to repair, and only the user's words grant a third.
 
 ## The Safety Rules
 
