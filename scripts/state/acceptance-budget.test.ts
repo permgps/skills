@@ -224,7 +224,8 @@ test('a disagreement found in round two leaves the run publishable on a question
   const prior = repairingAfter(2);
   const next = repairingAfter(2);
   next.awaiting = { kind: 'answer', since: minute(31), note: 'G4: второй круг приёмки нашёл 1 расхождение — как закрываем?' };
-  assert.doesNotMatch(transition(prior, next), /acceptance round|round-budget/);
+  assert.equal(transition(prior, next), '');
+  assert.equal(messages(next), '');
 });
 
 test('what the first round finds goes to repair as before', () => {
@@ -246,7 +247,7 @@ test('the user\'s grant reopens repair after the second round', () => {
   const prior = decide(repairingAfter(2), roundGrant('D-1', 1, 1));
   const next = decide(repairingAfter(2), roundGrant('D-1', 1, 1));
   next.verification!.repairAttempts.push(v3Attempt('RA-1', 'F-1', 'DF-1', minute(30)));
-  assert.doesNotMatch(transition(prior, next), /acceptance rounds/);
+  assert.equal(transition(prior, next), '');
 });
 
 test('an attempt settling a repair reserved before the budget was spent is not refused again', () => {
@@ -258,11 +259,18 @@ test('an attempt settling a repair reserved before the budget was spent is not r
 });
 
 test('a total-budget raise and a task raise are not read as round grants', () => {
-  const state = decide(withRounds(2), { id: 'D-1', kind: 'limit_increase', authorizedBy: 'user', authorizedAt: minute(40),
-    authorization: 'Добавь попытку меню', presentedFindingIds: [], presentedObligationIds: [], selectedFindingIds: [],
-    selectedObligationIds: [], taskId: '01', attempts: 1 });
-  assert.equal(acceptanceRoundCeiling(state, 1), 2);
-  assert.doesNotMatch(messages(state), /round grant/);
+  const base = { kind: 'limit_increase' as const, authorizedBy: 'user', authorizedAt: minute(40), presentedFindingIds: [],
+    presentedObligationIds: [], selectedFindingIds: [], selectedObligationIds: [] };
+  const task = decide(withRounds(2), { ...base, id: 'D-1', authorization: 'Добавь попытку меню', taskId: '01', attempts: 1 });
+  const budget = decide(withRounds(2), { ...base, id: 'D-1', authorization: 'Подними общий лимит до девяти',
+    previousLimits: { perFinding: 2, total: 8 }, limits: { perFinding: 2, total: 9 }, forecast: 'Закроется меню' });
+  for (const state of [task, budget]) {
+    assert.equal(acceptanceRoundCeiling(state, 1), 2);
+    assert.doesNotMatch(messages(state), /round grant|rounds must/);
+  }
+  // Read by the total-budget branch, which asks for its strategy review: proof the
+  // raise reached that branch and not the round-grant one.
+  assert.match(messages(budget), /a limit raise answers a request_limit strategy review/);
 });
 
 test('below contract 6 a third round publishes, where no grant exists', () => {
