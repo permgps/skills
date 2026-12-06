@@ -746,6 +746,18 @@ and contracts 7 to 10 share verification 3 with contract 6. The contract version
 run does not change between two published states except through the legacy
 resume conversion.
 
+**Help and unknown commands.** The helper's commands, one line each with the
+arguments the bundle passes, live in `runtime/usage.mts`; `sync.mts`
+dispatches through a handler map keyed by the same flags, and `npm run bundle`
+refuses a `sync.mts --<flag>` the table does not list and a listed command no
+bundle file names (the viewer's `--serve` is internal and exempt). The route is
+decided before anything touches the disk. `--help`, `-h` or `help` as the
+first argument prints the usage and exits 0. A first argument that names no
+command, or any argument in a refresh call other than `--no-open` and
+`--reopen`, prints `sync: unknown command "<argument>"` and the usage and exits
+2. Neither reads `state.js`, writes, mirrors, starts or adopts a server, nor
+opens a page. A bare call, `--no-open` and `--reopen` mean refresh.
+
 **Relocation and the register.** When a `--publish` candidate of contract 7 or later names a
 `dir` other than the published one, publication moves `.maestro/<published>` to
 `.maestro/<candidate>` after the structural checks and before the evidence

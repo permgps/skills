@@ -107,13 +107,17 @@ node .maestro/sync.mts --no-open
 node .maestro/sync.mts --reopen
 node .maestro/sync.mts --update-check --skill <installed skill directory>
 LOG_LEVEL=DEBUG node .maestro/sync.mts --no-open
+node .maestro/sync.mts --help
 ```
 
 `--validate` and `--project` are read-only and launch no viewer or opener.
 `--publish` accepts a complete candidate and returns one JSON result. Existing
 state requires `--expect` with its last-read `updatedAt`; claimed runs require
 `--holder` matching both snapshots. Exit codes are 0 for success, 1 for
-invalid/rejected state and 2 for unreadable input/JSON parsing failure. See the
+invalid/rejected state and 2 for unreadable input/JSON parsing failure.
+`--help` prints every command with its arguments and exits 0; an unknown
+command, or a mistyped flag in a refresh call, prints the same list and exits 2.
+Neither writes, serves nor opens anything. See the
 [state contract](spec/state-contract.md#autonomous-runtime-and-publication-boundary).
 
 The orchestrator also uses two publication commands:

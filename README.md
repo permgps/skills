@@ -932,6 +932,7 @@ node .maestro/sync.mts                       # refresh the page and print its ad
 node .maestro/sync.mts --reopen              # bring the panel back
 node .maestro/sync.mts --no-open             # refresh without opening a browser
 MAESTRO_SYNC_DEBUG=1 node .maestro/sync.mts  # diagnostics on stderr
+node .maestro/sync.mts --help                # every command and its arguments
 ```
 
 `--no-open` can still start or reuse the local dashboard server; it suppresses
@@ -940,9 +941,10 @@ opening a browser. `MAESTRO_SYNC_NO_OPEN` in the environment does the same, and
 read-only checks that print JSON; `--publish` (with `--land <NN>` when it records
 a таск's commit), `--serve`, `--memory-read`,
 `--memory-write`, `--config-models`, `--update-check`, `--commits-check`,
-`--openspec-index`, `--returns-check`, `--repair-dispatch`, `--import-evidence`, `--plan-units`, `--plan-render` and `--plan-coverage` are
+`--openspec-index`, `--returns-check`, `--repair-dispatch`, `--import-evidence`, `--research-record`, `--plan-units`, `--plan-render`, `--plan-coverage`, `--plan-trend` and `--plan-bare` are
 what the orchestrator
-uses, not you. If the loopback server cannot start,
+uses, not you. A flag the helper does not know is refused with the list of
+commands and exit 2; it never quietly refreshes. If the loopback server cannot start,
 the page falls back to a file snapshot. More in
 [viewer runtime and recovery](docs/dashboard.md#viewer-runtime-and-recovery).
 

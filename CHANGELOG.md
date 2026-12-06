@@ -14,6 +14,17 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **An unknown helper command writes nothing.** `sync.mts` sent every first
+  argument it did not recognise to refresh, so `--help` or a mistyped
+  `--plan-coverag` mirrored the state, started the viewer and opened a page,
+  and looked like it had worked. `--help`, `-h` and `help` now print every
+  command with its arguments and exit 0. An unknown command, or any argument in
+  a refresh call other than `--no-open` and `--reopen`, prints that it is
+  unknown and the same list and exits 2. Neither reads, writes, serves nor
+  opens anything. The list lives in `tools/runtime/usage.mts`; the helper
+  dispatches through the same flags, and `npm run bundle` refuses a
+  `sync.mts --<flag>` call the list does not know and a listed command no
+  bundle file calls. Nothing changes in the state contract.
 - **A closure with exceptions does not look like a clean one.** A run closed
   `closed_with_exceptions` and a `completed` one gave the band the same accent
   colour; only the run notice's wording told them apart. The page now keeps
