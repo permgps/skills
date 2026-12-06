@@ -1117,6 +1117,14 @@ state does not carry is left out rather than shown as zero. Passes to a fresh
 субагент are labelled as what they are: a таск outgrew a context, which is not a
 defect.
 
+**A reopened таск shows both counts.** When `verification.decisions[]` holds a
+`limit_increase` with this таск's `taskId` and a positive `attempts`, its
+restarts read as spent «из» ceiling — «Перезапуски: 3 из 4 — лимит поднят
+вами» — where the ceiling is the page's `TASK_RETRY_CEILING` plus every such
+`attempts`. The page's ceiling is the runtime's (`npm run dashboard` compares
+them). A таск never reopened keeps its plain count, a total-budget raise lifts
+no таск's ceiling, and the user's authorizing words are not rendered here.
+
 **The critical path is marked.** The таски on the longest unfinished chain carry
 a marker, computed by the very walk that gives the «Критический путь» count
 under «Осталось», so the number on the card and the marked rows are one chain:

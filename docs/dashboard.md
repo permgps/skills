@@ -186,6 +186,9 @@ its files and owned area, the commits it landed in as short hashes, restarts,
 trips to repair, passes to a fresh субагент, its tests and — under contract 6 —
 its defects. A field the state does not carry is left out, never shown as zero.
 Passes to a fresh субагент are not a defect: the таск outgrew a context.
+A таск you let fly again after it failed shows its restarts against the limit
+you raised — «Перезапуски: 3 из 4 — лимит поднят вами» — because its counters
+are never reset.
 
 The таски on the **critical path** carry a ◆ beside their id. It is the same
 chain the «Критический путь» count under «Осталось» is measured along, so the

@@ -1699,6 +1699,26 @@ test('an opened таск shows what the state holds and leaves out what it does 
   assert.ok(!done.some(line => line.includes('[object Object]')));
 });
 
+test('a таск the user let fly again shows its restarts against the ceiling they raised', () => {
+  const raise = (id: string, taskId: string, attempts: unknown): Record<string, unknown> => ({
+    id, kind: 'limit_increase', authorizedBy: 'user', authorizedAt: '2026-09-29T11:30:00Z',
+    authorization: '</script><!-- ещё две попытки', taskId, attempts,
+  });
+  const state = bare({
+    tasks: [task('01', { status: 'running', retries: 3 }), task('02', { status: 'running', retries: 1 })],
+    verification: { decisions: [raise('D-1', '01', 1), raise('D-2', '01', 1), raise('D-3', '02', 'many'),
+      { id: 'D-4', kind: 'limit_increase', authorizedBy: 'user', previousLimits: { perFinding: 2, total: 2 }, limits: { perFinding: 2, total: 4 } }] },
+  });
+  assert.equal((plain(L.taskDetailOf(state, '01')) as Record<string, unknown>)['retryCeiling'], 4);
+  assert.ok(L.describeTask(state, '01', 'ru').includes('Перезапуски: 3 из 4 — лимит поднят вами'));
+  assert.ok(L.describeTask(state, '01', 'en').includes('Restarts: 3 of 4 — limit raised by you'));
+  // A raise with no count, or one for the total budget, lifts no таск's ceiling.
+  assert.ok(!('retryCeiling' in (plain(L.taskDetailOf(state, '02')) as Record<string, unknown>)));
+  assert.ok(L.describeTask(state, '02', 'en').includes('Restarts: 1'));
+  // The user's words are never rendered here, so nothing of them reaches the page.
+  assert.ok(!L.describeTask(state, '01', 'en').some(line => line.includes('</script>')));
+});
+
 test('a таск written before commits became a list shows its one commit', () => {
   const state = bare({ tasks: [{ id: '01', title: 'old', requirementIds: ['R01'], status: 'done', blockedBy: [],
     commit: 'abcdef0999' }] });

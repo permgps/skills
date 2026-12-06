@@ -487,6 +487,11 @@ globalThis.MAESTRO_LOGIC = (function () {
 
   var KNOWN_CONTRACT_VERSION = 10;
 
+  // The restarts a таск may spend before it is failed and the run asks, copied
+  // from TASK_RETRY_CEILING in skills/maestro/tools/runtime/state/contract.mts;
+  // scripts/validate/dashboard-integrity.ts fails the build when they differ.
+  var TASK_RETRY_CEILING = 2;
+
   // The run directory grammar of contract 7, copied from
   // skills/maestro/tools/runtime/state/paths.mts because this page imports
   // nothing; scripts/validate/dashboard-integrity.ts fails the build when the
@@ -924,6 +929,7 @@ globalThis.MAESTRO_LOGIC = (function () {
             : L10N.ru.SCREEN.holder + ': ' + token + ' с ' + moment + '.';
         },
         handoffNote: ' — это не дефект',
+        retriesOfCeiling: function (spent, ceiling) { return spent + ' из ' + ceiling + ' — лимит поднят вами'; },
         handoverEmpty: 'Сейчас от вас ничего не ждут.',
         // The feed's lines are facts, so one wording serves both registers;
         // only a check differs, and only by its id, which comes from the data.
@@ -1331,6 +1337,7 @@ globalThis.MAESTRO_LOGIC = (function () {
             : L10N.en.SCREEN.holder + ': ' + token + ' since ' + moment + '.';
         },
         handoffNote: ' — not a defect',
+        retriesOfCeiling: function (spent, ceiling) { return spent + ' of ' + ceiling + ' — limit raised by you'; },
         handoverEmpty: 'Nothing is waiting on you right now.',
         feedTask: function (id, title) { return 'Task ' + id + (title ? ' "' + title + '"' : ''); },
         feedStageStarted: function (name) { return name + ' started'; },
@@ -3243,6 +3250,19 @@ globalThis.MAESTRO_LOGIC = (function () {
     ['retries', 'repairs', 'handoffs'].forEach(function (key) {
       if (typeof task[key] === 'number' && isFinite(task[key])) out[key] = task[key];
     });
+    // A таск the user let fly again shows its restarts against the ceiling they
+    // raised, so «3» never reads as a counter that was reset. Only a raise the
+    // state records adds a ceiling; a таск never reopened keeps its plain count.
+    var decisions = state && state.verification && Array.isArray(state.verification.decisions)
+      ? state.verification.decisions : [];
+    var granted = 0;
+    decisions.forEach(function (decision) {
+      if (decision && decision.kind === 'limit_increase' && decision.taskId === task.id
+        && typeof decision.attempts === 'number' && isFinite(decision.attempts) && decision.attempts > 0) {
+        granted += decision.attempts;
+      }
+    });
+    if (granted > 0 && out.retries !== undefined) out.retryCeiling = TASK_RETRY_CEILING + granted;
     if (task.tests && typeof task.tests.passed === 'number' && typeof task.tests.failed === 'number') {
       out.tests = { passed: task.tests.passed, failed: task.tests.failed };
     }
@@ -3464,7 +3484,11 @@ globalThis.MAESTRO_LOGIC = (function () {
     if (detail.files) lines.push(said.UI.detail(name.files, detail.files.join(', ')));
     if (detail.zone) lines.push(said.UI.detail(name.zone, detail.zone.join(', ')));
     if (detail.commits) lines.push(said.UI.detail(name.commits, detail.commits.join(', ')));
-    if (detail.retries !== undefined) lines.push(said.UI.detail(name.retries, detail.retries));
+    if (detail.retries !== undefined) {
+      lines.push(detail.retryCeiling !== undefined
+        ? said.UI.detail(name.retries, said.UI.retriesOfCeiling(detail.retries, detail.retryCeiling))
+        : said.UI.detail(name.retries, detail.retries));
+    }
     if (detail.repairs !== undefined) lines.push(said.UI.detail(name.repairs, detail.repairs));
     if (detail.handoffs !== undefined) lines.push(said.UI.detail(name.handoffs, detail.handoffs) + said.UI.handoffNote);
     if (detail.tests) lines.push(said.UI.detail(name.tests, said.UI.taskTests(detail.tests)));
@@ -4938,6 +4962,7 @@ globalThis.MAESTRO_LOGIC = (function () {
     inFlightOf: inFlightOf,
     waitSpans: waitSpans,
     ONE_WAY_ORDER: ONE_WAY_ORDER,
+    TASK_RETRY_CEILING: TASK_RETRY_CEILING,
     handoverOf: handoverOf,
     FOLD_AFTER: FOLD_AFTER,
     foldOf: foldOf,

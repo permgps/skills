@@ -662,7 +662,10 @@ zero.
   A таск written before the field existed keeps none, and nothing adds one.
 - `retries`, `repairs` and `handoffs` all start at `0`, and `files` starts empty.
   A counter created halfway through a прогон is a counter somebody increments
-  from nothing, and the arithmetic downstream never says so.
+  from nothing, and the arithmetic downstream never says so. No counter is
+  ever lowered, and a late addition or a re-cut never takes an `R##` from a
+  `failed` таск: both are refused at publish, because each resets a budget the
+  user did not reset.
 
 An array published only as таски start makes the dashboard state three false
 things at once, at the moment the user is most likely to look: that the таски

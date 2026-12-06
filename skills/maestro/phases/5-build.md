@@ -282,7 +282,8 @@ Then take whatever became launchable and go back to step 3.
 end. `running` and `startedAt` go in **before** the executor goes out, earlier in the same
 message; `files`, `tests` and `finishedAt` when it returns, with the commit that
 `--land` appends to `commits`. `retries`, `repairs` and
-`handoffs` are incremented when they are spent. A таск left `queued` while its
+`handoffs` are incremented when they are spent, and never lowered: a lower
+counter is refused at publish. A таск left `queued` while its
 executor is flying makes the screen a lie, and one left `running` through its
 whole review does the same thing more quietly.
 
@@ -309,7 +310,9 @@ output pass is a finding, not an oracle change.
 
 A таск that comes back wrong and cannot be rescued by its retries is `failed`.
 Leaving it `queued` or `running` reports work that is not happening; the one
-door it opens is `not-done`, in the repair phase.
+door it opens is `not-done`, in the repair phase. A `failed` таск flies again
+only on the user's word, asked in the repair phase; it is never relaunched
+from here, and never replaced by a new таск carrying its `R##`.
 
 ### What Shares A Message
 

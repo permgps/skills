@@ -16,7 +16,7 @@ import vm from 'node:vm';
 import { createLogger } from '../shared/log.ts';
 import { formatViolation, type Violation } from '../shared/violation.ts';
 import { cleanCell, parseTables, type Table } from './spec-integrity.ts';
-import { ONE_WAY_KINDS } from '../state/contract.ts';
+import { ONE_WAY_KINDS, TASK_RETRY_CEILING } from '../state/contract.ts';
 import { RUN_DIR_PATTERN } from '../state/paths.ts';
 
 export type { Violation };
@@ -559,6 +559,16 @@ export function checkDashboard(html: string, spec: SpecSources): Violation[] {
       + `but skills/maestro/tools/runtime/state/contract.mts holds [${ONE_WAY_KINDS.join(', ')}] — copy the contract's kinds into the logic block`);
   }
   log.debug('one-way', 'one-way kinds compared', { page: pageKinds, contract: ONE_WAY_KINDS });
+
+  // --- the page's retry ceiling is the runtime's ----------------------------
+  // The page shows a reopened таск's restarts against its ceiling; a ceiling
+  // the runtime moved and the page did not would show the user a wrong limit.
+  const pageCeiling = logic['TASK_RETRY_CEILING'];
+  if (pageCeiling !== TASK_RETRY_CEILING) {
+    add('retry-ceiling', 0, `the page's TASK_RETRY_CEILING ${pageCeiling === undefined ? 'is missing' : `is ${JSON.stringify(pageCeiling)}`}, `
+      + `but skills/maestro/tools/runtime/state/contract.mts holds ${TASK_RETRY_CEILING} — copy the runtime's ceiling into the logic block`);
+  }
+  log.debug('retry-ceiling', 'retry ceiling compared', { page: pageCeiling, runtime: TASK_RETRY_CEILING });
 
   const asMap = (name: string): Record<string, string> => {
     const value = logic[name];

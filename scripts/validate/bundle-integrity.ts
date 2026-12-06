@@ -999,7 +999,7 @@ export const STOP_ANCHORS: readonly Anchor[] = [
   { file: 'SKILL.md', literal: 'writes `interruptedAt`',
     why: 'a stop that writes neither `awaiting` nor `interruptedAt` shows the user a frozen прогон and raises the silence alarm' },
   { file: 'phases/8-repair.md', literal: 'writes `interruptedAt`',
-    why: 'the repair stops are the ones a прогон most often ends on' },
+    why: 'the repair stops are the ones a прогон most often ends on, and the credential stop is the one there that asks nothing' },
   { file: 'phases/6-review.md', literal: '<!-- maestro:degrades:version-control -->',
     why: 'the build promises review will read the working tree; without the branch review stops on the first таск' },
   { file: 'prompts/executor.md', literal: 'Do no irreversible or outward-facing action',
@@ -1015,7 +1015,7 @@ export const STOP_ANCHORS: readonly Anchor[] = [
   { file: 'phases/4-plan.md', literal: '`plan-gate`',
     why: 'a manual прогон waits on the plan, and the page names what it waits for only from this kind' },
   { file: 'phases/8-repair.md', literal: '`repair-limit`',
-    why: 'a spent repair budget is the one repair stop that asks, and the user must see it is a decision, not a reply' },
+    why: 'a spent repair budget and a failed таск are the repair stops that ask, and the user must see each is a decision, not a reply' },
 ];
 
 /**

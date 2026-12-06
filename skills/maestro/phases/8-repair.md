@@ -260,11 +260,37 @@ or open prerequisites remain. Append the attempt with its `repeatKind`,
 `readyUpstreamTaskIds`, `blockingPrerequisites` and `unlocksTaskIds` only
 after the actual return. INFO the defect and its forecast.
 
-**A таск is retried at most twice.** On the third failure, stop: name the таск,
-both attempts, and what each produced. This stop asks nothing, so it writes
-`interruptedAt` in the run state and leaves `awaiting` out. That is the number
-[`../SKILL.md`](../SKILL.md) already uses for a gate failing on the same
-finding, and it is the same number on purpose.
+**A таск is retried at most twice.** On the third failure the таск is `failed`
+and the run stops on a question whose `awaiting.kind` is `repair-limit`, in
+every mode, `full` included: a mode buys freedom from questions about the
+project, never more attempts the user did not grant. Name the таск with the
+gist of its `R##`, every attempt, and what each produced. Offer, with one
+marked as the прогон's choice and its reason:
+
+- **N more attempts**, and what will change in them;
+- **a scope amendment** of its `R##` (step 4), the user's own;
+- **closure `stopped_incomplete`**, written as the acceptance phase writes its
+  closing candidate.
+
+Two is the number [`../SKILL.md`](../SKILL.md) already uses for a gate failing
+on the same finding, and it is the same number on purpose. The state holds it
+(`TASK_RETRY_CEILING`): a third restart is refused at publish, and so is a
+`failed` таск moving anywhere without the user's word.
+
+**More attempts are one record, written in the same publish that requeues the
+таск:** a `limit_increase` decision with `taskId` (the таск), `attempts` (the
+number granted, a whole number of 1 or more), `authorizedBy: user` and
+`authorization` holding their exact words — never `strategyReviewId`,
+`previousLimits`, `limits` or `forecast`, which belong to the total budget. The
+таск goes back to `queued` and the first write after the reply drops
+`awaiting`. **Counters are never zeroed:** `retries`, `repairs` and `handoffs`
+keep their values, the raise lifts that таск's ceiling by `attempts`, and a
+lower counter is refused at publish. A таск that fails again asks again. A
+replacement таск cut for a failed таск's `R##` is refused at publish too: that
+is the same restart under another id. Below contract 6 there is no task raise:
+a `failed` таск stays `failed`, and the stop still asks, offering the scope
+amendment or the closure. INFO `repair` `task reopened` with the таск, the
+attempts and the new ceiling.
 
 Also count repair attempts by stable finding identity and under the finite
 overall `verification.repairLimits` budget. Repeated attempts to fix the same
@@ -335,7 +361,8 @@ resolved.
 
 **The failure is a credential.** `S2`, immediately: stop, name the variable,
 advise rotation, and re-run redaction over everything written so far. The
-failure is not repaired first and reported afterwards.
+failure is not repaired first and reported afterwards. This stop asks nothing,
+so it writes `interruptedAt` in the run state and leaves `awaiting` out.
 
 **The executor's report and the diff disagree.** Believe the diff, record both,
 and treat the difference as a finding about the таск. A report that describes

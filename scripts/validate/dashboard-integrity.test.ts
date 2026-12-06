@@ -158,6 +158,7 @@ const SPEC: SpecSources = {
 const LOGIC = {
   RUN_DIR_PATTERN: RUN_DIR_PATTERN.toString(),
   ONE_WAY_ORDER: "['deleted', 'renamed', 'migration', 'dependency-major']",
+  TASK_RETRY_CEILING: '2',
   STAGE_ORDER: "['preflight', 'build']",
   GATE_AFTER: "{ G1: 'preflight' }",
   EXPLAIN_ORDER: "['progress', 'gates']",
@@ -953,6 +954,13 @@ test('a page whose one-way kinds drifted from the contract is reported', () => {
   assert.match(messages(page({ logic: { ONE_WAY_ORDER: "['deleted', 'renamed']" } })),
     /ONE_WAY_ORDER .* but skills\/maestro\/tools\/runtime\/state\/contract\.mts holds/);
   assert.match(messages(page({ logic: { ONE_WAY_ORDER: 'null' } })), /ONE_WAY_ORDER is missing/);
+});
+
+test('a page whose retry ceiling drifted from the runtime is reported', () => {
+  assert.equal(messages(page()).includes('TASK_RETRY_CEILING'), false);
+  assert.match(messages(page({ logic: { TASK_RETRY_CEILING: '3' } })),
+    /TASK_RETRY_CEILING is 3, but skills\/maestro\/tools\/runtime\/state\/contract\.mts holds 2/);
+  assert.match(messages(page({ logic: { TASK_RETRY_CEILING: 'undefined' } })), /TASK_RETRY_CEILING is missing/);
 });
 
 test('a node the view makes focusable without a focus key is reported, because the next poll would drop focus from it', () => {

@@ -217,6 +217,7 @@ term, and a term with two homes drifts.
 | Передачи свежему субагенту | Passed to a fresh subagent | Times a таск outgrew a context and was relayed — not a defect |
 | Заходы в ремонт | Trips to repair | Times a таск went through the repair phase |
 | Перезапуски | Restarts | Times a таск was started again from scratch |
+| лимит поднят вами | limit raised by you | The note after a таск's restarts once the user let a failed таск fly again: «3 из 4» counts them against the ceiling the user raised, never against a reset counter |
 | Служит требованиям | Serves | The требования one таск names |
 | Ждёт тасков | Waits for | The таски one таск is blocked by |
 | На критическом пути | On the critical path | The marker on a таск that sits on the chain the estimate is measured along |

@@ -1760,8 +1760,15 @@ blocking finding against that таск.
 
 ### The Budget
 
-**A таск is retried at most twice. The third failure stops the прогон**, which
-reports which таск, both attempts, and what each one produced.
+**A таск is retried at most twice. The third failure stops the прогон on a
+question**, in every mode, `full` included: it reports which таск, every
+attempt, and what each one produced, and offers more attempts, a scope
+amendment of its `R##`, or closure `stopped_incomplete`. More attempts are
+the user's words recorded as a task-scoped `limit_increase`, in the publish
+that requeues the таск. The counters are never zeroed; the raise lifts that
+таск's ceiling instead, and the state refuses a restart past the ceiling, a
+`failed` таск moving without the raise, and a new таск taking a failed
+таск's requirement — see [verification.md](verification.md#defects-attempts-and-strategy-reviews), rule 6.
 
 This is the number [`gates.md`](gates.md) already uses for a gate failing on the
 same finding, and it is the same number deliberately. Two numbers for "how many

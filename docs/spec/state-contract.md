@@ -99,7 +99,7 @@ which stop it is, one per stop in `SKILL.md` › *Asking A Question*:
 | `spec-gate` | the spec shown for approval in `manual` |
 | `plan-gate` | the plan shown for approval in `manual` |
 | `one-way-action` | an S4 action, from whichever phase meets it |
-| `repair-limit` | the spent repair budget, presented with its remaining options |
+| `repair-limit` | the spent repair budget, or a таск that spent its two restarts and is `failed`, presented with its remaining options |
 
 Below contract 9 only `answer` exists and every other kind is rejected.
 `since` is the moment that turn ended, `Date.parse`-able like every other
