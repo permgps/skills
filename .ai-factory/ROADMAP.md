@@ -2555,7 +2555,7 @@ of its first hour. The last three are small and independent.
     authorizing words escaped.
   - **Cost:** the viewer and its spec rows. No state change.
 
-- [ ] **An Unknown Helper Command Writes Nothing** — a mistyped flag or a
+- [x] **An Unknown Helper Command Writes Nothing** — a mistyped flag or a
   request for help never becomes a publish.
   - **Gap:** `tools/sync.mts` `main()` dispatches on known first flags and
     sends everything else to `refresh()`. That mirrors `state.js`, writes the
@@ -2611,6 +2611,7 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| An Unknown Helper Command Writes Nothing | 2026-12-06 |
 | A Closure With Exceptions Does Not Look Like A Clean One | 2026-12-06 |
 | The Repair Rules Survive A Compaction | 2026-12-06 |
 | Git Is Proven Writable Before The Briefing | 2026-12-06 |
