@@ -59,6 +59,14 @@ contradicts — and by then the бриф is the one document nobody is re-readin
   which is outside S5's boundary. With it installed, those commands are refused
   even after the user agrees under S4; the user runs them in their own terminal.
   Without it, or on another host, the question S4 asks is the whole rule.
+- **A refused permission is never widened by the прогон.** When git, a sandbox
+  or the file system refuses a write, the прогон does not turn the sandbox off,
+  re-run with an escalation the user did not grant, `chmod` or `chown` `.git`
+  or the project, or delete an `index.lock` it did not create. A widened
+  sandbox is an outward-facing change, so it is S4's and the user's: the прогон
+  stops, quotes the refusal and names what the user can change. It is S4
+  applied, not a seventh rule. It is held where a refusal is met: preflight's
+  write probe, the build's landing, the repair's landing and the closing commit.
 - **Verification runs inside a write boundary, which is how S2, S4 and S5 hold
   while a build is exercised.** Before a broad, browser or integrated run, the
   orchestrator records readiness against a disposable source-only verification

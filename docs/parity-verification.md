@@ -775,6 +775,48 @@ npm run hosts
 npm run bundle
 ```
 
+## Git Write Probe — 2026-12-06
+
+Preflight's version-control probe was `git status`, a read. Step 4a now runs
+the block under `<!-- maestro:vcs:write-probe -->` in `phases/0-preflight.md`:
+`git add --dry-run --force -- .maestro/<dir>/manifest.md`. Each fixture below
+is a fresh repository with one commit and a zero-byte
+`.maestro/2026-12-06-probe--wip/manifest.md`, as preflight step 3 leaves it.
+The command was taken from the shipped phase file, not retyped.
+
+| Fixture | Host | Exit | What git answered |
+|---|---|---|---|
+| writable | this host: macOS 27.2.1 arm64, git 2.39.5 (Apple Git-154) | 0 | `add '.maestro/2026-12-06-probe--wip/manifest.md'`; `.git/index` kept its hash (`4f9d0efa6006…` before and after) |
+| `.git` made read-only (`chmod -R a-w .git`) | this host | 128 | `fatal: Unable to create '…/.git/index.lock': Permission denied` |
+| `.git/index.lock` already present | this host | 128 | `fatal: Unable to create '…/.git/index.lock': File exists.`; the lock was still there afterwards |
+| `.maestro/` in `.gitignore` | this host | 0 | `add '.maestro/2026-12-06-probe--wip/manifest.md'` (without `--force` the same path fails with «paths are ignored», exit 1, which is not a write refusal) |
+| writable repository, the probe run by Codex in its sandbox | Codex CLI 0.163.0, `codex exec -s workspace-write` (sandbox `workspace-write [workdir, /tmp, $TMPDIR]`, approval `never`), session `01a24b14-3fd2-7a41-9a5d-af8cc845b7af` | 128 | `fatal: Unable to create '…/.git/index.lock': Operation not permitted` |
+| the same repository, `git status --short` run by Codex in the same sandbox | Codex CLI 0.163.0, session `01a24b14-8f0d-70f3-a7d6-4d3cccea862b` | 0 | nothing: the old read probe passed a repository the run could not commit to |
+
+The two Codex rows are the case the roadmap item names. Under its default
+`workspace-write` sandbox the old probe passed and the new one stops the прогон
+before the briefing, quoting git. These are manual records of one probe
+command each, not a прогон. No прогон has yet reached step 4a on Codex.
+
+`git update-index --refresh` was tried as the probe and rejected. On a
+read-only `.git` it exited 0 in one run and failed in another, depending on
+whether the index needed rewriting, so it does not answer whether git can
+write.
+
+The repeatable form is `vcs-write-probe.test.ts`. It runs the phase's block
+against a clean tree, a dirty tree with a staged change, an ignored
+`.maestro/` and a linked worktree, each passing with the index bytes, status,
+stash and `HEAD` unchanged. It also runs it against a read-only `.git` and a
+held lock, each failing with git's words about `index.lock`. `VCS_ANCHORS`
+holds the probe line, its marker, the never-widen sentence and the
+refused-commit sentences in build, repair and memory.
+
+```sh
+node --test scripts/validate/vcs-write-probe.test.ts scripts/validate/guard-git.test.ts
+npm run bundle
+npm run hosts
+```
+
 ## See Also
 
 - [Installation and development checks](install.md)

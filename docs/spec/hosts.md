@@ -18,7 +18,7 @@ parallelism, isolation and convenience — not correctness, and never silently.
 | worktree isolation | two таски of one wave editing the project at once | yes | waves narrow to one таск, which is what a wave of one already does |
 | a skills directory | installing the bundle at all | no | the host is not supported |
 | file writes | `.maestro/`, the project code, the memory file | no | the host is not supported |
-| version control | one commit per finished таск with its `Maestro-Run:` and `Requirements:` trailers, the history the review phase reads, and the closing commit preflight finds the last closure by | yes | offered at the first step of a new прогон ([`dials.md`](dials.md), *Version Control, Before Any Question*); declined or impossible, the прогон runs and says in the announcement that it cannot commit and that every wave is one таск wide; the review phase reads the working tree instead of a diff, and says that it did; the memory run makes no closing commit and says so once; a resume's commit check has no history to read, reports `unavailable`, and resets nothing |
+| version control | one commit per finished таск with its `Maestro-Run:` and `Requirements:` trailers, the history the review phase reads, and the closing commit preflight finds the last closure by | yes | offered at the first step of a new прогон ([`dials.md`](dials.md), *Version Control, Before Any Question*); declined or impossible, the прогон runs and says in the announcement that it cannot commit and that every wave is one таск wide; the review phase reads the working tree instead of a diff, and says that it did; the memory run makes no closing commit and says so once; a resume's commit check has no history to read, reports `unavailable`, and resets nothing; a repository git will read but not write is not a degradation: preflight stops before the briefing (see **Version control is established by a write**, below) |
 | model per subagent | the models dial | yes | the models question is not asked, every субагент runs on the session's model, and the announcement says so |
 | browser verification | real pointer/keyboard and rendered-state checks on the integrated local app | yes | affected required UI checks are unavailable and their requirements incomplete; unrelated checks continue, but completion cannot be claimed |
 | ordered tool calls | landing a таск and starting the next in two messages, the steps of each sent together in order ([`phases.md`](phases.md), *What Shares A Message*) | yes | every step is its own message: the commit, then `--publish --land`, then the `running` publish, then the launches. More messages per landing; `--land` still verifies `HEAD`, and nothing is skipped |
@@ -34,6 +34,29 @@ first end-to-end прогон committed happily and could not raise a worktree, 
 host whose documentation lists both. A capability read off the host's name is a
 capability discovered missing halfway through a wave, which is the one point at
 which it costs something.
+
+**Version control is established by a write.** Reading a repository and
+writing to it are two answers, and `git status` gives only the first: a
+read-only git directory, an `index.lock` the прогон cannot create, or a
+sandbox that refuses writes outside the working tree all pass it. So once the
+run directory and the first state exist, preflight runs
+`git add --dry-run --force -- .maestro/<dir>/manifest.md`. `add` takes the
+index lock even in a dry run; the path is the run's own; `--force` keeps a
+project that ignores `.maestro/` from failing for a reason that is not a
+write; nothing is staged and the index keeps its bytes. `git update-index
+--refresh` was rejected: it locks only when the index changed, so it can pass
+a git directory nobody can write. Its blind spot: the lock lives in the git
+directory, so a repository whose `objects/` or `refs/` alone is read-only
+passes, and the first landing meets the refusal instead.
+
+Unlike the other degrading capabilities, a refusal here **stops** the прогон,
+in every mode, with `interruptedAt`, git's first `fatal:` line quoted and
+what the user can change. The user chose commits at the dials phase, and every
+rollback point, the landing check and the resume commit check depend on one; a
+прогон that silently fell back to no commits would trade that choice away
+without asking. With no repository at all the probe does not run, and the row
+above degrades as before. A commit git refuses later in the прогон is an
+`environment` defect, not the таск's (*Commits* in [`phases.md`](phases.md)).
 
 **Ordered tool calls are established the same way, on the fan-out probe.** In one
 message, a shell call writes a marker file under the system temporary directory

@@ -940,7 +940,13 @@ the таск's ids in id order, and nothing in the таск's paths is left
 uncommitted. The subject's spelling past the id is not fixed; the recorded
 прогоны wrote `T01: …` and `T01 (repair): …`, and both land. A failed commit
 leaves a `HEAD` the check refuses, so nothing is published as landed that did
-not land. A таск whose return delivered no file — a verification-only таск that
+not land. **A commit git itself refused** — `index.lock`, `Permission denied`,
+`Read-only file system`, `Operation not permitted`, a sandbox — is not the
+таск's defect but an `environment` one: no executor is re-dispatched, no
+repair attempt is spent, and the прогон stops with `interruptedAt`, quoting
+git and naming what the user can change. On resume the same landing is sent
+again, with no new dispatch. Preflight's write probe ([`hosts.md`](hosts.md))
+exists so that this is met in the first minute rather than at the first landing. A таск whose return delivered no file — a verification-only таск that
 only ran checks — has no commit, and is published at `review` without `--land`.
 Where preflight found no version control there is no commit and no `--land`;
 the plain publish carries the таск to `review`.
@@ -953,8 +959,8 @@ not decide each other share a message, in the order sent:
 
 - **The landing:** the `D##` rows, the `git add` and the commit by pathspec, and
   `--publish <candidate> --land <NN>` with the таск already `review` in the
-  candidate. The commit's output need not be read first, because `--land`
-  verifies `HEAD` itself.
+  candidate. The landing need not wait for the commit's output, because
+  `--land` verifies `HEAD` itself; that output is read when `--land` refuses.
 - **The start, in the next message:** the `running` publish first, then the
   executor launches, then the one-line progress line when a wave closed. A
   launch's legality depends on the landing's result, so the two never share a

@@ -204,6 +204,7 @@ rows cannot supply a missing current mapping or enlarge that frozen agreement.
 | Repair still fails | attempt / repair | preserve root/budget; independent diagnosis with falsifying evidence; different grounded strategy before next dispatch |
 | Unchanged strategy or missing diagnosis | rejected/unavailable novelty / repair | no retry; obtain valid diagnosis or stop incomplete |
 | Readiness probe `setup_failed` (v3) | superseding readiness record / coordinator | correct the verification setup; no `RA-N`; no broad execution against that record |
+| Commit refused by git for a write reason (`index.lock`, permission, read-only file system, sandbox) | `environment`, no attempt / build or repair | stop with `interruptedAt`, git's line quoted; no executor re-dispatched; resume retries the same landing; never widen permissions |
 | Readiness probe `unavailable` (v3) | dependent executions `unavailable` with `unavailable_capability` / build or acceptance | continue checks that do not declare the probe; no code repair |
 | Bounded repair verifies its defect, parent criteria remain (v3) | defect `verified`; task stays `repair` | dispatch the next defect or review; the task closes only through review |
 | Batch closed no task, or the same cause survived (v3) | strategy review / repair | no further `RA-N` until a returned strategy review records a decision |
