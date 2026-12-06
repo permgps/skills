@@ -2517,7 +2517,7 @@ of its first hour. The last three are small and independent.
   - **Cost:** one probe row and one paragraph in preflight, one sentence in
     `phases/8-repair.md`, and the safety line. Nothing in the runtime.
 
-- [ ] **The Repair Rules Survive A Compaction** — re-read the file that holds
+- [x] **The Repair Rules Survive A Compaction** — re-read the file that holds
   the stop rules while a repair is possible, because those rules are what a
   long run forgets first.
   - **Gap:** `SKILL.md` › *Recovery* re-reads the state, `manifest.md`,
@@ -2611,6 +2611,7 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| The Repair Rules Survive A Compaction | 2026-12-06 |
 | Git Is Proven Writable Before The Briefing | 2026-12-06 |
 | Acceptance Has A Round Budget | 2026-12-06 |
 | A Failed Таск Flies Again Only On The User's Word | 2026-12-06 |
