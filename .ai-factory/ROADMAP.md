@@ -2536,7 +2536,7 @@ of its first hour. The last three are small and independent.
   - **Cost:** one sentence. Re-reading one phase file, only after a compaction,
     only while a repair is in flight.
 
-- [ ] **A Closure With Exceptions Does Not Look Like A Clean One** — let the
+- [x] **A Closure With Exceptions Does Not Look Like A Clean One** — let the
   header of a finished page tell a clean close from one the user accepted
   with gaps, before anyone reads the notice.
   - **Gap:** `docs/spec/dashboard.md` rows F1 and F2 give `completed` and
@@ -2611,6 +2611,7 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| A Closure With Exceptions Does Not Look Like A Clean One | 2026-12-06 |
 | The Repair Rules Survive A Compaction | 2026-12-06 |
 | Git Is Proven Writable Before The Briefing | 2026-12-06 |
 | Acceptance Has A Round Budget | 2026-12-06 |
