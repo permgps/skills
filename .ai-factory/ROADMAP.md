@@ -2482,7 +2482,7 @@ of its first hour. The last three are small and independent.
   - **Cost:** one rule in the verification validator, and one paragraph each
     in `phases/7-acceptance.md` and `docs/spec/gates.md`.
 
-- [ ] **Git Is Proven Writable Before The Briefing** — find out in preflight,
+- [x] **Git Is Proven Writable Before The Briefing** — find out in preflight,
   not at the first landing, that this machine will not let the run commit.
   - **Gap:** the version-control probe in `phases/0-preflight.md` is
     `git status`, which is a read. A repository the run can read but not write
@@ -2611,6 +2611,7 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| Git Is Proven Writable Before The Briefing | 2026-12-06 |
 | Acceptance Has A Round Budget | 2026-12-06 |
 | A Failed Таск Flies Again Only On The User's Word | 2026-12-06 |
 | One Event, One Turn | 2026-10-23 |
