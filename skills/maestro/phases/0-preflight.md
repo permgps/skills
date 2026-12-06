@@ -41,9 +41,12 @@ notice, your own `git worktree`, and whether model selection is on. Never
 `subagent_fork`. Missing fresh context/return leaves the affected gates pending.
 
 Three capabilities are established by trying them, on every host, this one
-included. They are the three that narrow a прогон instead of stopping it, and a
-прогон that assumed one and lost it halfway through a wave is worse off than one
-that never counted on it.
+included. A прогон that assumed one and lost it halfway through a wave is worse
+off than one that never counted on it. Fan-out and worktrees narrow a прогон
+when they are missing. Version control narrows it only when there is no
+repository. A repository git will read but not write stops the прогон at step
+4a, because the user chose commits at the dials phase, and every rollback
+point, the landing check and the resume commit check depend on one.
 
 <!-- maestro:probes:subagent-fan-out -->
 <!-- maestro:probes:worktree-isolation -->
@@ -53,7 +56,7 @@ that never counted on it.
 |---|---|
 | subagent fan-out with a context you control | hand a trivial question to one subagent and read what comes back |
 | worktree isolation | ask the host for an isolated tree, before the first wave wider than one таск needs it |
-| version control | `git status` in the project directory |
+| version control | the write in step 4a: `git add --dry-run --force` on the run's own `manifest.md`, which has to take the index lock |
 
 **Do not read any of the three off the host's name.** The first end-to-end
 прогон ran under Claude Code, where worktrees are a documented capability, and
@@ -61,7 +64,9 @@ its worktrees did not come up: the host decides whether it is inside a
 repository when the session starts, and a `git init` run after that does not
 change its mind. Committing worked in the same прогон, which is the shape this
 failure has — the capabilities are separate answers and one of them being true
-says nothing about the next.
+says nothing about the next. Reading a repository and writing to it are
+two answers too: `git status` passes a repository whose git directory the
+прогон cannot write.
 
 <!-- maestro:probes:model-per-subagent -->
 **A fourth, the models, is settled by the fan-out probe.** Dispatch it on the
@@ -285,6 +290,56 @@ nothing on screen tells you the file is wrong. The tool that measures a finished
 discovered after the run, when the file is final and nothing can be measured
 again. `node .maestro/sync.mts --publish` checks this before publication; that is what the
 check is for.
+
+### 4a. Prove git can write
+
+Only when the dials phase left a repository. Without one there is nothing to
+probe, and step 6 already says so.
+
+<!-- maestro:vcs:write-probe -->
+```sh
+git add --dry-run --force -- .maestro/<dir>/manifest.md
+```
+
+Run it from the project root. `add` has to take the index lock even in a dry
+run, so it answers the question every landing asks: can this прогон write to
+git? The path is the run's own, the one step 3 created. `--force` keeps a
+project that ignores `.maestro/` from failing for a reason that is not a write.
+Nothing is staged, and the index is left as it was. Record the command and
+git's answer with step 1b's findings.
+
+**Exit 0: go on to step 4b.** Any other exit stops the прогон here, in every
+mode, `full` included. Publish one state with `interruptedAt` and the
+`preflight` стадия's `note` set to the sentence below, then stop. It asks
+nothing, so it writes no `awaiting`.
+
+The sentence is in the прогон's language. It quotes git's first `fatal:` line
+and names what the user can change:
+
+- `Permission denied`, `Read-only file system` or `Operation not permitted`:
+  make the repository's git directory writable for this session. That is the
+  directory's permissions, or the host's sandbox or approval setting.
+- `File exists` on `index.lock`: another git process holds the lock, or one
+  crashed holding it. Remove `.git/index.lock` once no git process is running.
+
+It ends by asking the user to say «продолжай». For example: «Git не даёт
+прогону писать в репозиторий: `fatal: Unable to create '/work/shop/.git/index.lock':
+Permission denied`. Откройте `.git` для записи в этой сессии (права папки или
+настройка песочницы хоста) и скажите «продолжай».»
+
+**Never widen the прогон's own permissions to get past a refusal.** Do not
+turn a sandbox off, re-run with an escalation the user did not grant, `chmod`
+or `chown` `.git` or the project, or delete an `index.lock` the прогон did not
+create. A widened sandbox is an outward-facing change (S4), so it is the
+user's to make.
+
+A прогон stopped here and resumed runs this step again before anything else in
+this phase. `interruptedAt` clears at the next phase boundary, as it does for
+every interrupted run.
+
+Its blind spot: the lock lives in the git directory, so a repository whose
+`objects/` or `refs/` alone is read-only passes. The first landing meets that
+refusal, and the build phase stops on it the same way.
 
 ### 4b. Read what earlier runs left
 
@@ -562,7 +617,7 @@ nothing yet to check against the user's words.
 | `.maestro/README.md` | the register, with this run's row in progress — written by the first publish, never by hand |
 | `.maestro/config.json` | `models.<host>` set by `--config-models` when the dials handed a pin; nothing else in it changed |
 | `.maestro/<dir>/prior.md` | the memory block, the project glossary, earlier runs' decisions, the progress file and the commits since the last closure, written once by `--memory-read` |
-| `.maestro/state.js` | written, `preflight` active, `existingCode` recorded |
+| `.maestro/state.js` | written, `preflight` active, `existingCode` recorded; or, when git refused step 4a's write, `interruptedAt` with the `preflight` стадия's `note` quoting git, and nothing after it |
 | `.maestro/dashboard.html` | copied, mirrored, and opened |
 | `.maestro/sync.mts`, `runtime/`, `index.html` | complete helper copied and index placed when available |
 | the dashboard address | said in the chat, with the tool's folded-pane line beside it |

@@ -320,6 +320,8 @@ test('the commands the phases and the runtime use are allowed', async () => {
       'git add -A && git commit -m "push the button"',
       'git archive HEAD',
       'git log --oneline -20',
+      // preflight step 4a's write probe: a forced, dry-run add is not a forced clean
+      'git add --dry-run --force -- .maestro/2026-12-06-probe--wip/manifest.md',
     ], cwd);
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });

@@ -199,6 +199,10 @@ rewritten the commit the `PROGRESS.md` header names. Nothing else is staged or
 committed — the pathspecs keep whatever the user had staged where it was, and
 `-A` would take it. During Разработка there is no closing commit.
 
+A closing commit git refuses is said in one line, with git's first `fatal:`
+line and what the user can change, as preflight step 4a words it. The closure
+stands as published. Nothing is retried with wider permissions.
+
 <!-- maestro:degrades:version-control -->
 Where preflight found no version control, there is nothing to commit: say so
 once and skip this step. The block and the records are written all the same.

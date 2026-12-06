@@ -133,7 +133,12 @@ Entry: a blocking finding, failed check or G4 disagreement against one parent
    same root. Splitting keeps history and the root's attempt count; it never
    resets a budget. ERROR on any write that would.
 3. An `environment` defect is not repaired: it is setup, corrected through a
-   superseding readiness record. A defect that crosses таски goes back to the
+   superseding readiness record. A commit git refuses for a write reason
+   (`index.lock`, `Permission denied`, `Read-only file system`,
+   `Operation not permitted`, a sandbox) is `environment` too: the таск stops
+   with git's message named, it spends no attempt and no budget, and no
+   executor is re-dispatched for it. The repair's own landing meets it the way
+   Разработка step 3 does. A defect that crosses таски goes back to the
    plan-consistency reader, briefed by
    [plan-consistency-reader.md](../prompts/plan-consistency-reader.md) with every
    bare task file (`node .maestro/sync.mts --plan-bare`), `shared.md` once and

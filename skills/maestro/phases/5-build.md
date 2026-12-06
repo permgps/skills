@@ -246,14 +246,23 @@ For each таск that returns done, in this order:
    are this run's and this таск's, and that nothing in the таск's `zone` or
    `files` was left out of the commit, and only then appends the sha to
    `commits`. A commit that
-   failed leaves a `HEAD` it refuses, so the commit's output need not be read
-   before the publish. Log INFO `build` `landed` with `{ taskId, sha }`.
+   failed leaves a `HEAD` it refuses, so the publish need not wait for the
+   commit's output; read that output when `--land` refuses. Log INFO `build` `landed` with `{ taskId, sha }`.
 
    A refusal names its rule, and the same command is never sent again
    unchanged. `land-dirty` means a path was left out: add it to the таск's
    `files`, make a second commit, and land again. `land-subject`, `land-run` or `land-requirements`
    means the commit itself is wrong for this таск: say so in one line and hand
    out no work in its paths until it is put right.
+
+   **A commit git itself refused is not the таск's defect.** Its output names
+   `index.lock`, `Permission denied`, `Read-only file system`,
+   `Operation not permitted` or the host's sandbox. That is the repair
+   phase's `environment` class: no executor is re-dispatched, the таск keeps
+   its status and its return, and the прогон stops with `interruptedAt` and
+   the sentence preflight step 4a gives, quoting git. On resume, send the same
+   `git add`, commit and `--land` again, with no new dispatch. Never widen
+   the прогон's own permissions to get past it.
 
    **A таск whose return delivered no file has no commit.** A
    verification-only таск that only ran checks is the usual case: publish it at

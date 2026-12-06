@@ -1029,6 +1029,12 @@ export const STOP_ANCHORS: readonly Anchor[] = [
  * fenced block under the marker, so the commands here are the commands run.
  * Whether a top-level entry looks secret is the user's judgement, read off the
  * list the question shows, so no anchor stands for it.
+ *
+ * An outside reading (2026-12-06) added the second half: preflight's probe was
+ * `git status`, a read, so a repository the run could read but not write passed
+ * it, and the run found out at its first landing, an hour in. The probe is now a
+ * write that leaves no trace, `vcs-write-probe.test.ts` executes the block under
+ * its marker, and a commit git refuses during the run is the environment's.
  */
 export const VCS_ANCHORS: readonly Anchor[] = [
   { file: 'phases/0-dials.md', literal: '<!-- maestro:vcs:init -->',
@@ -1047,6 +1053,18 @@ export const VCS_ANCHORS: readonly Anchor[] = [
     why: 'on Claude Code a mid-session git init gives commits and still no worktrees' },
   { file: 'phases/0-preflight.md', literal: 'no version control — every wave is one таск wide and nothing is committed',
     why: 'a declined offer is otherwise said nowhere the user is made to read' },
+  { file: 'phases/0-preflight.md', literal: '<!-- maestro:vcs:write-probe -->',
+    why: 'the write probe is found by this marker, and the test runs exactly that block' },
+  { file: 'phases/0-preflight.md', literal: 'git add --dry-run --force -- .maestro/<dir>/manifest.md',
+    why: 'add has to take the index lock even in a dry run; a read such as git status passes a repository the run cannot commit to' },
+  { file: 'phases/0-preflight.md', literal: "Never widen the прогон's own permissions to get past a refusal",
+    why: 'a widened sandbox is outward-facing, so it is the user\'s change, never the run\'s way past a refusal' },
+  { file: 'phases/5-build.md', literal: 'A commit git itself refused',
+    why: 'a refused commit otherwise reads as a wrong commit, and the таск is re-dispatched for a fault that is not its own' },
+  { file: 'phases/8-repair.md', literal: 'A commit git refuses for a write reason',
+    why: 'the environment rule is what keeps a refused commit from spending a repair attempt' },
+  { file: 'phases/9-memory.md', literal: 'A closing commit git refuses',
+    why: 'the last commit meets the same refusal, and the closure must not be retried with wider permissions' },
 ];
 
 /** Scout's warning, printed after the бриф when the project has no repository. */

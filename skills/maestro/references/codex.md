@@ -41,7 +41,12 @@ repeat-repair diagnosis. Inspect the available tool schemas; do not assume a
 namespace, argument or tool exists because another client exposed it.
 
 1. Establish writable target and the installed skill root. Inspect git status
-   with explicit target cwd. Identify exposed native spawn, message and wait
+   with explicit target cwd; it is a read, so it does not show that git can
+   write. Once the run directory exists, preflight step 4a's write probe
+   answers that, with the same cwd. A sandbox that keeps the git directory
+   read-only fails it, and the stop it gives is the answer: never turn the
+   sandbox off or re-run with an escalation the user did not grant.
+   Identify exposed native spawn, message and wait
    operations, their fresh-context control and how a final result is returned.
 2. When spawn exposes `fork_turns`, explicitly select `"none"`. Never omit it:
    the default may inherit this coordinator's history. If another schema has a
