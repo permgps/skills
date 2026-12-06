@@ -98,15 +98,15 @@ obligations and checks.
 
 After a compaction, re-read **the state, not the rules**: the run state,
 `manifest.md`, `interfaces.md`, and the file of the phase you are actually in.
+In build, review and acceptance, also re-read [`phases/8-repair.md`](phases/8-repair.md)
+while any таск is in `repair` or `failed` or a `verification.repairDispatches`
+entry is unsettled: a long run forgets its stop rules first.
 
 For contract-4 recovery, reconstruct the current target revision, obligations,
 check fingerprints and effective executions, open findings, bounded decisions,
 coverage reviews, and promised work from `verification`. Keep superseded
 executions as history and replay stale checks before claiming conformance.
-
-If `contractVersion` is below 4, open
-[`references/legacy-recovery.md`](references/legacy-recovery.md) before
-writing anything.
+Below `contractVersion` 4, open [`references/legacy-recovery.md`](references/legacy-recovery.md) before writing anything.
 
 **A прогон that stopped without finishing is recovered the same way, and never
 restarted.** If the user says anything at all to a run that is not at one of its

@@ -14,6 +14,19 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **The repair rules survive a compaction.** After a compaction a run re-read
+  the state, `manifest.md`, `interfaces.md` and the file of the phase it was
+  in. During build, review and acceptance that file is not
+  `phases/8-repair.md`, yet the retry ceiling, the reopen of a `failed` таск
+  on the user's words and the environment rule live only there. A compaction
+  in the middle of a repair loop kept the counters and lost the reason to
+  stop. `SKILL.md` › *Recovery* now also re-reads the repair file while any
+  таск is in `repair` or `failed` or a `verification.repairDispatches` entry
+  is unsettled, so a run with no repair in flight pays nothing. `npm run
+  bundle` holds it as the one named exception to «never ahead»: *Recovery*
+  may name that phase file and no other, and the condition is anchored.
+  `SKILL.md` stays at 547 lines. Nothing changes in the runtime or the state
+  contract.
 - **Git is proven writable before the briefing.** Preflight's version-control
   probe was `git status`, a read. A repository the run could read but not
   write passed it: a read-only `.git`, an `index.lock` it could not create,

@@ -29,6 +29,9 @@ import {
   LANDING_ANCHORS,
   RESUME_ANCHORS,
   ROUND_ANCHORS,
+  RECOVERY_ANCHORS,
+  RECOVERY_HEADING,
+  RECOVERY_REREADS,
   PLAN_UNIT_ANCHORS,
   STALL_ANCHORS,
   STALL_RATIO_WORD,
@@ -2068,3 +2071,124 @@ test('the intermittent review handoff declares the plan and complete evidence at
     }
   }
 });
+
+// --- after a compaction, only the repair rules are re-read ahead ----------------
+
+/** Insert a paragraph right under `## Recovery` and return the 1-based line it starts on. */
+async function addToRecovery(copy: string, paragraph: string): Promise<number> {
+  const target = path.join(copy, 'SKILL.md');
+  const lines = (await readFile(target, 'utf8')).split('\n');
+  const heading = lines.indexOf('## Recovery');
+  assert.ok(heading >= 0, 'the shipped SKILL.md has no "## Recovery" heading');
+  lines.splice(heading + 2, 0, paragraph, '');
+  await writeFile(target, lines.join('\n'), 'utf8');
+  return heading + 3;
+}
+
+const recoveryFindings = async (copy: string): Promise<Violation[]> =>
+  (await checkBundle(copy)).filter(v => v.check === 'recovery');
+
+test('the shipped Recovery names every allowed re-read and nothing else', async () => {
+  assert.deepEqual([...RECOVERY_REREADS], ['phases/8-repair.md']);
+  await withShippedCopy(async copy => {
+    const recovery = procedureSection(await readFile(path.join(copy, 'SKILL.md'), 'utf8'), RECOVERY_HEADING);
+    for (const file of RECOVERY_REREADS) assert.ok(recovery.includes(file), `Recovery does not name ${file}`);
+    assert.deepEqual(await recoveryFindings(copy), []);
+  });
+});
+
+test('phase links outside Recovery, a fragment on the exception and reference links stay legal', async () => {
+  await withShippedCopy(async copy => {
+    const target = path.join(copy, 'SKILL.md');
+    let skill = await readFile(target, 'utf8');
+    skill = skill.replace('The order is the product.',
+      'The order is the product. See [`phases/5-build.md`](phases/5-build.md).');
+    const shipped = procedureSection(skill, RECOVERY_HEADING);
+    skill = skill.replace(shipped,
+      shipped.replace('](phases/8-repair.md)', '](phases/8-repair.md#1a-split-the-finding-into-defects)'));
+    await writeFile(target, `${skill}\nThen read [\`phases/7-acceptance.md\`](phases/7-acceptance.md) at its entry.\n`, 'utf8');
+    const recovery = procedureSection(skill, RECOVERY_HEADING);
+    assert.ok(recovery.includes('references/legacy-recovery.md') && recovery.includes('references/lost-commits.md'));
+    assert.ok(recovery.includes('phases/8-repair.md#1a-split'), 'the fragment edit did not land in Recovery');
+    assert.deepEqual(await recoveryFindings(copy), []);
+  });
+});
+
+test('a link to another phase file inside Recovery is the one recovery finding, on its line', async () => {
+  await withShippedCopy(async copy => {
+    const line = await addToRecovery(copy, 'Also re-read [`phases/5-build.md`](phases/5-build.md).');
+    const findings = await recoveryFindings(copy);
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    assert.equal(findings[0]?.file, 'SKILL.md');
+    assert.equal(findings[0]?.line, line);
+    assert.match(findings[0]?.message ?? '', /phases\/5-build\.md/);
+    assert.match(findings[0]?.message ?? '', /phases\/8-repair\.md/);
+  });
+});
+
+test('a code-span phase file inside Recovery is refused the same way', async () => {
+  await withShippedCopy(async copy => {
+    await addToRecovery(copy, 'Also re-read `phases/7-acceptance.md`.');
+    const findings = await recoveryFindings(copy);
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    assert.match(findings[0]?.message ?? '', /phases\/7-acceptance\.md/);
+  });
+});
+
+test('two foreign phase files inside Recovery are two findings', async () => {
+  await withShippedCopy(async copy => {
+    await addToRecovery(copy, 'Also re-read `phases/3-spec.md` and [`phases/4-plan.md`](phases/4-plan.md).');
+    const findings = await recoveryFindings(copy);
+    assert.deepEqual(findings.map(v => /phases\/[\w.-]+\.md/.exec(v.message)?.[0]).sort(),
+      ['phases/3-spec.md', 'phases/4-plan.md']);
+  });
+});
+
+test('Recovery losing the repair re-read is the one recovery finding', async () => {
+  await withShippedCopy(async copy => {
+    const target = path.join(copy, 'SKILL.md');
+    const skill = await readFile(target, 'utf8');
+    const recovery = procedureSection(skill, RECOVERY_HEADING);
+    assert.ok(recovery.includes('phases/8-repair.md'));
+    await writeFile(target, skill.replace(recovery, recovery.split('phases/8-repair.md').join('removed')), 'utf8');
+    const findings = await recoveryFindings(copy);
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    assert.equal(findings[0]?.line, 0);
+    assert.match(findings[0]?.message ?? '', /no longer names phases\/8-repair\.md/);
+  });
+});
+
+test('a SKILL.md without a Recovery section fails closed', async () => {
+  await withShippedCopy(async copy => {
+    const target = path.join(copy, 'SKILL.md');
+    await writeFile(target, (await readFile(target, 'utf8')).replace('## Recovery\n', '## Resuming\n'), 'utf8');
+    const findings = await recoveryFindings(copy);
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    assert.match(findings[0]?.message ?? '', /no Recovery section/);
+  });
+});
+
+test('every recovery anchor is in the shipped bundle', async () => {
+  assert.ok(RECOVERY_ANCHORS.length > 0, 'RECOVERY_ANCHORS holds no literal');
+  await withShippedCopy(async copy => {
+    for (const anchor of RECOVERY_ANCHORS) {
+      const body = await readFile(path.join(copy, anchor.file), 'utf8');
+      assert.ok(body.replace(/\s+/g, ' ').includes(anchor.literal), `${anchor.file}: ${anchor.literal}`);
+    }
+    assert.deepEqual((await checkBundle(copy)).filter(v => v.check === 'recovery-anchor'), []);
+  });
+});
+
+for (const anchor of RECOVERY_ANCHORS) {
+  test(`${anchor.file} losing "${anchor.literal}" is the one recovery-anchor finding, named on that file`, async () => {
+    await withShippedCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy)).filter(v => v.check === 'recovery-anchor');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
+      assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}

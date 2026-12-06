@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks a skill bundle's structure: frontmatter, link targets, and the
 // dependency rule that keeps the context budget honest — a phase file never
-// links to another phase file.
+// links to another phase file, and `SKILL.md` › Recovery names no phase file to
+// re-read except the repair rules, and those only while a repair is in flight.
 //
 // For a bundle whose profile carries them, it also holds the resident budget and
 // who may start the skill. `SKILL.md` and its description stay in context for a
@@ -1243,6 +1244,77 @@ export const ROUND_ANCHORS: readonly Anchor[] = [
     why: 'G3 sends the plan back, and a plan gate is where sixty rounds once ran without a stop' },
 ];
 
+/**
+ * The `SKILL.md` section that tells a прогон what to re-read after a compaction,
+ * and the phase files it may name besides the one the run is in.
+ *
+ * The loading rule is «one file at a time, and never ahead», and *Recovery*
+ * keeps it: the state, `manifest.md`, `interfaces.md` and the file of the phase
+ * the run is actually in. The 2026-12-06 outside reading found the hole in that:
+ * during build, review and acceptance the phase file is not `phases/8-repair.md`,
+ * yet the retry ceiling, the reopen-on-the-user's-word rule and the environment
+ * rule live only there. A compaction in the middle of a repair loop kept the
+ * counters and lost the reason to stop. So the repair file is the one named
+ * exception, re-read only while a repair is in flight, and any other phase file
+ * named in *Recovery* is a read-ahead this check refuses.
+ *
+ * **Blind spot.** Only paths are seen: a phase named in words («the build
+ * phase's file») passes, and a re-read instruction written outside *Recovery*
+ * is not this check's to find.
+ */
+export const RECOVERY_HEADING = 'Recovery';
+export const RECOVERY_REREADS: readonly string[] = ['phases/8-repair.md'];
+
+/** The condition that keeps the exception at zero cost for a run with no repair in flight. */
+export const RECOVERY_ANCHORS: readonly Anchor[] = [
+  { file: 'SKILL.md', literal: 'In build, review and acceptance, also re-read',
+    why: 'the stages where the phase file in hand is not the repair file are the ones whose compaction loses the stop rules' },
+  { file: 'SKILL.md', literal: 'while any таск is in `repair` or `failed` or a `verification.repairDispatches` entry is unsettled',
+    why: 'without the condition the exception becomes an unconditional read-ahead, paid by every run with no repair in flight' },
+];
+
+/**
+ * Every phase file `SKILL.md` › *Recovery* names, checked against
+ * {@link RECOVERY_REREADS}: a foreign one is a read-ahead, a missing allowed one
+ * is the repair rules lost again. Line numbers are `SKILL.md`'s own, 1-based.
+ */
+export function recoveryReadAhead(skill: string, phasesDir: string): Violation[] {
+  const violations: Violation[] = [];
+  const lines = skill.split('\n');
+  const start = lines.findIndex(line => line.replace(/^#+ /, '') === RECOVERY_HEADING && /^#+ /.test(line));
+  const section = procedureSection(skill, RECOVERY_HEADING);
+  if (start < 0 || section.trim() === '') {
+    violations.push({ check: 'recovery', file: 'SKILL.md', line: 0,
+      message: `SKILL.md has no ${RECOVERY_HEADING} section; it is what a прогон re-reads after a compaction, and the read-ahead rule is checked there` });
+    log.info('recovery', 'recovery re-reads checked', { references: 0, violations: violations.length });
+    return violations;
+  }
+
+  const escaped = phasesDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`${escaped}/[A-Za-z0-9._-]+\\.md`, 'g');
+  const seen = new Set<string>();
+  let references = 0;
+  section.split('\n').forEach((text, index) => {
+    for (const match of text.matchAll(pattern)) {
+      references += 1;
+      const target = match[0];
+      const allowed = RECOVERY_REREADS.includes(target);
+      log.debug('recovery', 'phase reference found', { target, allowed, line: start + 2 + index });
+      if (allowed || seen.has(target)) { seen.add(target); continue; }
+      seen.add(target);
+      violations.push({ check: 'recovery', file: 'SKILL.md', line: start + 2 + index,
+        message: `${RECOVERY_HEADING} names ${target}; after a compaction only the phase you are in is re-read, and ${RECOVERY_REREADS.join(', ')} while a repair is in flight is the one named exception — reading another phase ahead puts its rules into the wrong phase's context` });
+    }
+  });
+  for (const target of RECOVERY_REREADS) {
+    if (seen.has(target)) continue;
+    violations.push({ check: 'recovery', file: 'SKILL.md', line: 0,
+      message: `${RECOVERY_HEADING} no longer names ${target}; its stop rules are what a long run forgets first, and a compaction mid-repair keeps the counters but loses the reason to stop` });
+  }
+  log.info('recovery', 'recovery re-reads checked', { references, violations: violations.length });
+  return violations;
+}
+
 /** The words the bundle uses for the stall constants; a constant with no word here fails the anchors' own test. */
 const NUMBER_WORDS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const RATIO_WORDS: Readonly<Record<number, string>> = { 0.5: 'half', 0.25: 'a quarter' };
@@ -1822,6 +1894,13 @@ export async function checkBundle(
     for (const v of missingAnchors(byFile, PLAN_UNIT_ANCHORS, 'units')) add(v.check, v.file, v.line, v.message);
     for (const v of missingAnchors(byFile, STALL_ANCHORS, 'stall')) add(v.check, v.file, v.line, v.message);
     for (const v of missingAnchors(byFile, WRITER_ANCHORS, 'writer')) add(v.check, v.file, v.line, v.message);
+  }
+
+  // --- after a compaction, only the repair rules are re-read ahead -------------
+  // Only a bundle with a repair phase has stop rules a compaction can lose; Scout has none.
+  if (byFile.has('phases/8-repair.md')) {
+    for (const v of recoveryReadAhead(skill, PHASES_DIR)) add(v.check, v.file, v.line, v.message);
+    for (const v of missingAnchors(byFile, RECOVERY_ANCHORS, 'recovery-anchor')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- commits a later session can trace ---------------------------------------
