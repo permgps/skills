@@ -61,10 +61,13 @@ namespace, argument or tool exists because another client exposed it.
    the token. Record the actual call/return handles, not a name you invented.
    The child's assertion that it is isolated cannot prove unseen host context.
 4. Probe concurrent native dispatch separately when a wider wave is needed.
-   Create actual disposable git worktrees using available shell/git and verify
-   each absolute directory with `git rev-parse --show-toplevel` in that cwd.
-   Clean up only owned probes. No concurrency or worktrees means one editing
-   task at a time; fresh readers still run sequentially.
+   Raise the probe worktree with the raise block in the build phase's step 3,
+   in the place that block names: a tree made elsewhere proves nothing about
+   the one an executor gets. Read that both commits it prints are the local
+   `HEAD`, and verify the absolute directory with
+   `git rev-parse --show-toplevel` in that cwd. Clean up only owned probes. No
+   concurrency or worktrees means one editing task at a time; fresh readers
+   still run sequentially.
 5. Probe the owned browser separately from dashboard publication. Required UI
    checks without a browser stay unavailable/incomplete. A failed opener alone
    yields the helper's local URL/file and an honest visibility limitation.

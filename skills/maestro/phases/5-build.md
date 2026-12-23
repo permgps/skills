@@ -145,10 +145,10 @@ that isolation was unavailable and what it cost in wall-clock, and carry on.
 subagent fan-out at all, arrived at from the other side: one таск per wave, and
 every gate still runs.
 
-Do not go looking for a repair. `git init` mid-прогон does not give the host a
-worktree it decided it could not make; preflight settled that question and this
-phase spends the answer. The offer to initialise a repository is made once,
-at the dials phase's first step, and never during build.
+Do not go looking for a repair: the probe settled whether a tree comes up, and
+this phase spends the answer. The offer to initialise a repository is made once,
+at the dials phase's first step, and never during build: a history that appears
+midway would be read against таски that recorded no commits.
 
 ### 4. Hand each таск over
 

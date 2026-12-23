@@ -65,7 +65,8 @@ number that claimed more than that would be claiming it falsely.
   could start without the earlier ones. A probe reproduced it. The coordinator
   now makes each worktree itself from the local `HEAD`, on every host, and an
   executor compares `HEAD` with the commit it was handed before its first
-  write. The probes are in `docs/parity-verification.md` › *Worktree Base*.
+  write. The Codex and dsh recipes probe with the same block, in the same place.
+  The probes are in `docs/parity-verification.md` › *Worktree Base*.
 - **An unknown helper command writes nothing.** `sync.mts` sent every first
   argument it did not recognise to refresh, so `--help` or a mistyped
   `--plan-coverag` mirrored the state, started the viewer and opened a page,

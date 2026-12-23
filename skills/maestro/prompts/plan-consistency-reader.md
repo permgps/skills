@@ -14,7 +14,7 @@ task produces, a route one task serves and another calls by a different name.
 
 | Input | What it is |
 |---|---|
-| every bare task file | `plan-reads/bare/NN-<slug>.md` for every таск of this прогон: the task file with its Prerequisites, Forbidden writes and Completion artifacts, and without the generated facts section between the `maestro:facts` markers |
+| every bare task file | `plan-reads/bare/NN-<slug>.md` for every таск of this прогон: the task file with its Prerequisites, Forbidden writes, Runtime resources and Completion artifacts, and without the generated facts section between the `maestro:facts` markers |
 | `shared.md` | the facts the task files cite by id (`as F-12 says`), each `### F-<n>` once; the facts section an executor receives is a verbatim copy of the entries its task file cites |
 | `interfaces.md` | the shared boundaries, including the Project conventions section (test, typecheck and lint commands, where tests live, prior art), the Terms table (term, meaning, name in code, words to avoid, the user's wording) and the Seams table: seam, producer task, consumer tasks, integration owner, integration check |
 | `codebase.md` | what the repository held before this прогон, as the existing-code reader returned it; absent in a project with no code |

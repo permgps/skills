@@ -68,10 +68,13 @@ composition can rename a tool or bind it to another provider.
    it knows of this conversation. Match the child id `subagent` returned to the
    completion notice and compare the token. A child that repeats this
    conversation is the stop. Its claim to be isolated proves nothing on its own.
-4. When a wider wave is needed, run `git worktree add` to a disposable absolute
-   path through the shell and verify it with `git rev-parse --show-toplevel` in
-   that cwd. A sandbox refusal, or no concurrency, means one editing task at a
-   time; fresh readers still run sequentially. Clean up only owned probes.
+4. When a wider wave is needed, raise the probe worktree with the raise block in
+   the build phase's step 3, in the place that block names: a tree made
+   elsewhere proves nothing about the one an executor gets. Read that both
+   commits it prints are the local `HEAD`, and verify the directory with
+   `git rev-parse --show-toplevel` in that cwd. A sandbox refusal, or no
+   concurrency, means one editing task at a time; fresh readers still run
+   sequentially. Clean up only owned probes.
 5. Look for `provider` and `model` on `subagent` and for
    `list_subagent_models`. Present: list the providers, then each provider's
    models, and offer `<provider>:<model>` names. Absent: the session did not

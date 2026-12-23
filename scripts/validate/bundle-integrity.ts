@@ -561,6 +561,8 @@ export const CUT_ANCHORS: readonly Anchor[] = [
     why: 'the plan is the last place where a shared resource can still be renamed or ordered' },
   { file: 'prompts/plan-consistency-reader.md', literal: '**A shared runtime resource.**',
     why: 'only the reader that sees every task at once can see two of them naming one port' },
+  { file: 'prompts/plan-consistency-reader.md', literal: 'Forbidden writes, Runtime resources and Completion artifacts',
+    why: 'the reader is told what each task file holds, and it compares the row it is told about' },
   { file: 'prompts/executor.md', literal: "Your checks use only what your task file's *Runtime resources* row names",
     why: 'an executor that picks its own port collides with the таск beside it' },
   // The same reading: variants were listed one at a time, so a fault that needs
@@ -1191,6 +1193,14 @@ export const WORKTREE_ANCHORS: readonly Anchor[] = [
     why: 'the recipe is what a Codex coordinator reads at dispatch, and it must raise the same tree' },
   { file: 'references/dsh.md', literal: 'it starts at the current `HEAD`',
     why: 'the recipe is what a dsh coordinator reads at dispatch, and it must raise the same tree' },
+  // The two recipes probed a tree made anywhere, and never read its commit, after
+  // preflight had started asking for this one.
+  { file: 'references/codex.md', literal: "Raise the probe worktree with the raise block in the build phase's step 3",
+    why: 'a probe tree made elsewhere passes where the tree an executor gets is refused' },
+  { file: 'references/dsh.md', literal: "raise the probe worktree with the raise block in the build phase's step 3",
+    why: 'a probe tree made elsewhere passes where the tree an executor gets is refused' },
+  { file: 'phases/5-build.md', literal: 'a history that appears midway would be read against таски that recorded no commits',
+    why: 'the прогон raises its own trees, so what the host decided at session start is no reason against a mid-build git init' },
 ];
 
 /** Scout's warning, printed after the бриф when the project has no repository. */
