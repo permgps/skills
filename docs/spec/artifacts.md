@@ -188,7 +188,8 @@ Each task file contains the relevant user-contract excerpts, a `References` row
 citing each `REF-*` id the таск follows with its role and location (or `none`),
 the observable obligation IDs and check IDs it serves, its implementation owner
 when implementation is required, the check execution owner, variants,
-integration prerequisites, and its Test surface: the signatures from
+integration prerequisites, its Runtime resources (ports, databases, containers
+and caches its checks use, or `none`), and its Test surface: the signatures from
 `interfaces.md` its tests go through. `interfaces.md` carries shared boundaries, a Project conventions table (test, typecheck and lint commands, where tests live, prior art), a Terms
 table naming each domain word once (term, meaning, name in code, words to
 avoid, the user's wording), and the Seams table; the

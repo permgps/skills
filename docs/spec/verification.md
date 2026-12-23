@@ -168,6 +168,12 @@ rows cannot supply a missing current mapping or enlarge that frozen agreement.
    for each, name fixture, ordered actions/assertions, variants, reset/cleanup,
    implementation dependencies, and required check IDs. Save → restart → reopen
    is one journey; three passing unit tests cannot replace it.
+   Where behaviour depends on two or more independent modes, list the supported
+   combinations in which one mode can change what the other does, and give each
+   a check. Never a full cross-product; one line says what was left out. In
+   existing code one real project file goes through the main path, because a
+   fixture written for a check has only the shapes its author thought of. Which
+   modes are independent is the spec's judgement and no script's.
 2. Add clean documented startup when the request promises a runnable application;
    add restart persistence when it promises retained data; add real integration
    checks when it promises that integration. A document/local prototype receives

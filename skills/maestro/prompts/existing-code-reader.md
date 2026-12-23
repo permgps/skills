@@ -67,10 +67,14 @@ requirements the repository has nothing for.
    required flags and scope warnings, with the file it came from. Write
    `none found` for one the repository does not name.
 4. `## Names the work will touch` — a table
-   `| Requirement | Kind | Name in code | Where |`. *Kind* is one of entity,
-   field, function, route, table, column, config key, file. *Name in code* is
-   copied character for character from the file, never retyped from memory or
-   translated.
+   `| Requirement | Kind | Name in code | Where | Used by |`. *Kind* is one of
+   entity, field, function, route, table, column, config key, file. *Name in
+   code* is copied character for character from the file, never retyped from
+   memory or translated. *Used by* lists the paths that call, import, read or
+   render the name, tests left out: up to five, then `and N more`. Write
+   `none found` only after searching the repository for the name, and
+   `not inspected — <reason>` when you did not search or the name is too common
+   to follow. `not inspected` is never written as `none found`.
 5. `## No counterpart yet` — each `R##` whose subject the repository does not
    have yet.
 6. `## Do not touch` — vendored, generated or read-only areas, as the

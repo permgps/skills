@@ -61,6 +61,12 @@ That is the whole boundary, and it has three hard edges:
   diagnosis, not a pass for an integrated behavior check. If the capability is
   missing, report the check unavailable with its limitation.
 
+**Your checks use only what your task file's *Runtime resources* row names**:
+its ports, databases, containers and caches, under those names. Your workspace
+isolates files and nothing else, and another таск may be running its checks now.
+When a named one is already taken, never stop what holds it and never move to
+another on your own: report the check `unavailable`, cause `setup`, naming it.
+
 The handoff names the absolute owned workspace. Before any write or test, verify
 that root with a read-only command using its explicit working-directory option.
 Set that same workspace on every shell invocation; a child may inherit the host's

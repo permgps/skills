@@ -739,6 +739,7 @@ for (const anchor of VCS_ANCHORS) {
 for (const [check, anchors] of [
   ['testing', TESTING_ANCHORS.filter(anchor => /mock|that behaviour came from/i.test(anchor.literal))],
   ['manifest', MANIFEST_ANCHORS],
+  ['cut', CUT_ANCHORS.filter(anchor => /runtime resource|never a port|modes|cross-product|real project file|combination/i.test(anchor.literal))],
 ] as const) {
   test(`the ${check} anchors of the eighth outside reading are carried by the shipped bundle`, async () => {
     assert.ok(anchors.length >= 3, `${check}: ${anchors.length} anchors`);
@@ -1738,7 +1739,7 @@ test('a hand-off followed only by blank lines, or a phase with no hand-off, is n
 // --- existing code is read once, before the spec -------------------------------
 
 test('every codebase anchor names a file the shipped bundle has, and the bundle carries them all', async () => {
-  assert.equal(CODEBASE_ANCHORS.length, 22);
+  assert.equal(CODEBASE_ANCHORS.length, 27);
   await withShippedCopy(async copy => {
     for (const anchor of CODEBASE_ANCHORS) {
       const body = await readFile(path.join(copy, anchor.file), 'utf8');

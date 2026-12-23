@@ -304,6 +304,7 @@ Each file carries:
 | Model | `strong` or `standard`; a `strong` таск says why: producer of <seam>, skeleton, risk:<category>, or hard: <one line> |
 | Prerequisites | each thing this таск consumes, named with the таск that produces it and its row in the Seams table of `interfaces.md` |
 | Forbidden writes | always `.maestro/`, plus every zone another таск owns |
+| Runtime resources | each port, database, container and cache this таск's checks use, by the exact name they use it under, or `none` |
 | Completion artifacts | what must exist when the таск is done; every one lies inside the files this таск owns |
 
 **Every instruction is a unit.** *What to build*, *Verification map* and *Done
@@ -342,6 +343,21 @@ their files or zone are ordered, one blocking the other; G3 refuses an
 unordered pair. Preserve `NN` task IDs, `blockedBy`, stable waves, and file zones.
 Size tasks by the volume estimate of step 2 first, then around observable
 surfaces and independent ownership.
+
+**A worktree isolates files, never a port, a database, a container or a cache.**
+Two таски whose *Runtime resources* name one thing can fail each other's checks
+without sharing a file. Give each its own name, such as a port per таск or a
+database `shop_test_03`. Where the project allows only one, order the two
+through `blockedBy`: a wave number alone orders nothing at launch. Write the
+name the check really uses, configuration defaults included; `none` is an
+answer, a blank row is not. Log INFO `plan` `shared runtime resources` with
+`{ resources, renamed, ordered }`.
+
+**Each consumer the spec names has an owner or a check.** For every path a spec
+entry says a changed name reaches, either one таск owns the change to it, or a
+check in some таск's verification map exercises that consumer through the
+changed name. The task file names the consumer by path, because the reviewer
+is not handed `codebase.md`.
 
 **A rendered task file weighs at most 100 000 bytes.** `--plan-units` reports
 a larger one as `oversized`, with its size without facts and its five largest
@@ -490,8 +506,9 @@ subagent briefed by
 It is not given `spec.md` or the манифест. It looks between tasks: collisions,
 unowned artifacts or writers, completion artifacts outside allowed writes,
 prerequisites no upstream task produces, producer/consumer disagreement on a
-route, method, DTO, migration or port, and stale formatter or project-rule
-instructions. A signature or task-file name that contradicts a name
+route, method, DTO, migration or port, a runtime resource two unordered таски
+share, a consumer of a changed name that no таск carries, and stale formatter
+or project-rule instructions. A signature or task-file name that contradicts a name
 `codebase.md` records, with no `renames` row, is a `CD-N` too. Each `CD-N` it
 returns is a coordination defect, fixed in the
 task files or `interfaces.md` before dispatch; it never reduces a requirement.
@@ -789,6 +806,8 @@ Entry: current journey/check specifications and selected critical controls.
 Open [verification-procedures.md](../references/verification-procedures.md).
 1. Allocate J-N and required C IDs. Record complete journey fields and ordered
    actions/assertions, fixture/variants/reset/cleanup. Check/task owners match.
+   Each combination the spec lists has its own check and execution owner; one
+   check may cover several only when it runs each and asserts each by name.
 2. Cut verification-only tasks after every integration dependency; populate
    blockedBy, executionTaskId and integrationDependencies accordingly. Their
    briefs contain commands, setup, expected observations, oracle provenance,

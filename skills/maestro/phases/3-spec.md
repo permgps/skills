@@ -91,7 +91,8 @@ fact about the repository, not what earlier прогоны decided, which is why
 paths travel and the file does not. Write the text it returns verbatim, after
 redaction (S2), into `.maestro/<dir>/codebase.md`, the way the review phase
 writes reviews. It is written once and never edited. Log INFO `spec`
-`existing code read` with the reader's verdict and the file's line count.
+`existing code read` with the reader's verdict, the file's line count and how
+many consumers its *Used by* column names.
 
 When the reader fails, or returns text without its seven sections, write no
 file. Append one line to `debt.assumptions` and publish it, so the user sees a
@@ -202,6 +203,14 @@ act on without asking you, and a reviewer can check without guessing.
   or changes it: "extend the existing `Order`". An entry whose subject is under
   *No counterpart yet* says it is new. An entry never renames an existing thing
   silently.
+- **A changed name brings its consumers.** When an entry changes what an
+  existing name returns, accepts or raises, or when it may be called, the entry
+  says what happens to each path in that name's *Used by* cell: it keeps
+  working unchanged, it changes too, or it stops working and which `R##` asks
+  for that. Answer for the error case, for pagination and for a repeated call,
+  not only for the ordinary result. A cell that says `not inspected`, or an
+  older file with no such column, means the consumers are unknown: search for
+  them now, or append the uncertainty once to `debt.assumptions`.
 - **Account for existing architectural decisions.** Current constraints in
   `codebase.md` apply to the affected entries; proposed, rejected, deprecated
   and superseded records do not bind, and unknown status is not acceptance.
@@ -339,13 +348,21 @@ Entry: current audited R requirements and reference observations. Open
 1. Derive journeys spanning requested outcomes, including save/restart/reopen
    where persistence is promised. Enumerate fixture, variants, ordered actions
    and observable assertions, reset/cleanup, required C IDs and dependencies.
-2. For runnable apps require clean startup by the documented command; for
+2. Where behaviour depends on two or more independent modes — a role and a
+   locale, online and a saved draft, an empty list and a filter — list the
+   combinations the product supports, and give each a check. List a combination
+   when one mode can change what the other does. Never a full cross-product: say
+   in one line what was left out and why. An unsupported combination says what
+   the user sees. In existing code, one real project file goes through the main
+   path, beside any fixture written for the check. Log INFO `spec`
+   `combinations listed` with `{ modes, combinations, checks }`.
+3. For runnable apps require clean startup by the documented command; for
    promised integrations require real integration behavior. Sandbox checks
    prove only sandbox outcomes. Non-UI work gets proportional output checks.
-3. State selected critical controls and their applicability: explicit user
+4. State selected critical controls and their applicability: explicit user
    condition, acceptance-critical outcome, or observed severe defect. Leave
    other checks unmutated. Never infer production deployment from “prototype.”
-4. Hand these specifications to plan. Missing capability is a declared
+5. Hand these specifications to plan. Missing capability is a declared
    unavailable prerequisite, not a reason to omit a required observation.
    Likewise, an observation only the target environment can make is named as
    such: a live database, DNS, a TLS certificate, the target host's packages.

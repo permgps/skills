@@ -213,11 +213,20 @@ spend a second reader or append a second line.
 withholds `brief.md`, `spec.md`, `prior.md` and `codebase.md`. It reports what
 exists, never what to build, in English, under seven fixed headings: *Where
 things live*, *Conventions in use*, *Commands*, *Names the work will touch* (a
-table of requirement, kind, name in code and where), *No counterpart yet* and
-*Do not touch*, followed by *Architectural decisions*. Every fact names a path,
-except missing-command notices, discovery coverage notices and *No counterpart
-yet*, which names requirements the repository has nothing for. The text stays
-under 300 lines because it goes to every executor.
+table of requirement, kind, name in code, where and used by), *No counterpart
+yet* and *Do not touch*, followed by *Architectural decisions*. Every fact
+names a path, except missing-command notices, discovery coverage notices and
+*No counterpart yet*, which names requirements the repository has nothing for.
+The text stays under 300 lines because it goes to every executor.
+
+*Used by* lists the paths that call, import, read or render the name, up to
+five and then `and N more`, or `none found` after a search, or `not inspected`
+with the reason. The three are different answers. **A changed name brings its
+consumers:** the spec says what happens to each one, for errors, pagination and
+repeated calls as well as the ordinary result, and the plan gives each an owner
+or a check. The task file names the consumer by path, because the reviewer is
+not handed `codebase.md`. Whether the search was thorough is held by the brief
+alone.
 
 The spec reads `codebase.md` first and names an existing thing by its exact
 name in code. Identifiers are English words, never transliterations, and in
@@ -617,15 +626,19 @@ smallest plan is one таск rather than an exemption from the gate.
 **Each task file states its edges.** It names its Prerequisites, each with the
 таск that produces it and its row in the Seams table of `interfaces.md`. It
 names its Forbidden writes: always `.maestro/`, plus every zone another таск
-owns. It names its Completion artifacts, all inside the files it owns. It
-names its Test surface: the signatures from `interfaces.md` its tests go
-through, never an internal module. The Seams table gives each seam its
+owns. It names its Completion artifacts, all inside the files it owns. It names
+its Runtime resources: each port, database, container and cache its checks use,
+or `none`. **A worktree isolates files and none of those**, so two таски that
+name one either get separate names or are ordered through `blockedBy`; the
+plan-consistency reader reports a pair that is neither, and no script compares
+the rows. It names its Test surface: the signatures from `interfaces.md` its
+tests go through, never an internal module. The Seams table gives each seam its
 producer, consumers, integration owner and integration check. Fewer seam rows
 are better, because each is a contract two executors must both meet. The user
-never confirms a seam: they cannot judge one. Its header is exactly
-`| Seam | Producer task | Consumer tasks | Integration owner | Integration check |`,
-and a Producer task cell starts with таск ids — one, several separated by
-commas, or a range `02–13` — optionally followed by prose.
+never confirms a seam: they cannot judge one. Its header is exactly `| Seam |
+Producer task | Consumer tasks | Integration owner | Integration check |`, and
+a Producer task cell starts with таск ids — one, several separated by commas,
+or a range `02–13` — optionally followed by prose.
 
 **Each task file names who builds it.** Its `Model` row, between *Depends on*
 and *Prerequisites*, is `strong` or `standard`, and a `strong` таск says why:
@@ -696,17 +709,20 @@ which only a stub could meet. A dependent таск is later also handed its
 blockers' `D##` rows; those do not exist when the reader reads, so a task file
 must be buildable without them. The executor is also handed `codebase.md` and
 the task-file reader is not, for the same reason: a task file is buildable
-without it, and it saves an executor a rediscovery without filling a gap. A plan-consistency reader sees all of them
-without their generated facts sections, with `shared.md` once, `interfaces.md` and `codebase.md`, and without `spec.md` or the манифест. It reports what
-lives between таски: collisions, unowned artifacts or writers, completion
-artifacts outside allowed writes, prerequisites with no upstream producer, a
-producer and consumer that disagree on a route, method, DTO, migration or port,
-stale formatter or project-rule instructions, and a name that contradicts one
-`codebase.md` records with no `renames` row. A finding is a coordination
-defect, fixed in the task files before dispatch, and never a reduced
-requirement. Repair dispatches the same reader again when a defect crosses
-таски. Two таски sharing a file with neither blocking the other is refused
-mechanically at G3 as well, because a later wave does not order them by itself.
+without it, and it saves an executor a rediscovery without filling a gap. A
+plan-consistency reader sees all of them without their generated facts
+sections, with `shared.md` once, `interfaces.md` and `codebase.md`, and without
+`spec.md` or the манифест. It reports what lives between таски: collisions,
+unowned artifacts or writers, completion artifacts outside allowed writes,
+prerequisites with no upstream producer, a producer and consumer that disagree
+on a route, method, DTO, migration or port, a runtime resource two unordered
+таски share, a consumer of a changed name that no таск carries, stale formatter
+or project-rule instructions, and a name that contradicts one `codebase.md`
+records with no `renames` row. A finding is a coordination defect, fixed in the
+task files before dispatch, and never a reduced requirement. Repair dispatches
+the same reader again when a defect crosses таски. Two таски sharing a file
+with neither blocking the other is refused mechanically at G3 as well, because
+a later wave does not order them by itself.
 
 **Every instruction of a task file is a unit.** *What to build*, *Verification
 map* and *Done means* are sections whose items open with an id in backticks,

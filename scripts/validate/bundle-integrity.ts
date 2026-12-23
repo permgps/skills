@@ -552,6 +552,28 @@ export const CUT_ANCHORS: readonly Anchor[] = [
     why: 'G3 holds a placeholder требование to the same map as an in-spec one' },
   { file: 'SKILL.md', literal: 'Every in-spec or placeholder требование maps to at least one таск',
     why: 'the resident gate table agrees with the gate scripts' },
+  // An outside reading (2026-12-23) found that worktrees isolate files and
+  // nothing said so of ports, databases, containers and caches. No script
+  // compares the rows of two task files; the consistency reader does.
+  { file: 'phases/4-plan.md', literal: '| Runtime resources |',
+    why: 'a resource no task file names is a resource two parallel таски can each assume is theirs' },
+  { file: 'phases/4-plan.md', literal: 'A worktree isolates files, never a port, a database, a container or a cache',
+    why: 'the plan is the last place where a shared resource can still be renamed or ordered' },
+  { file: 'prompts/plan-consistency-reader.md', literal: '**A shared runtime resource.**',
+    why: 'only the reader that sees every task at once can see two of them naming one port' },
+  { file: 'prompts/executor.md', literal: "Your checks use only what your task file's *Runtime resources* row names",
+    why: 'an executor that picks its own port collides with the таск beside it' },
+  // The same reading: variants were listed one at a time, so a fault that needs
+  // two modes together had no check. Which modes are independent is the spec's
+  // judgement, so no anchor stands for it.
+  { file: 'phases/3-spec.md', literal: 'depends on two or more independent modes',
+    why: 'a fault that needs two modes together is found by no check of either mode alone' },
+  { file: 'phases/3-spec.md', literal: 'Never a full cross-product',
+    why: 'a list nobody can afford to check is a list nobody checks' },
+  { file: 'phases/3-spec.md', literal: 'one real project file goes through the main path',
+    why: 'in existing code a fixture written for the check has only the shapes its author thought of' },
+  { file: 'phases/4-plan.md', literal: 'Each combination the spec lists has its own check',
+    why: 'a combination without a check and an execution owner is a sentence in the spec' },
 ];
 
 /**
@@ -925,6 +947,19 @@ export const CODEBASE_ANCHORS: readonly Anchor[] = [
     why: 'the section the spec and the plan take names from' },
   { file: 'prompts/existing-code-reader.md', literal: 'never what to build',
     why: 'the reader reports what exists; a reader that designs is a second spec writer' },
+  // An outside reading (2026-12-23) found that the names were listed and their
+  // users were not, so a changed function reached its callers only if an
+  // executor happened to look, and the reviewer is not handed codebase.md.
+  { file: 'prompts/existing-code-reader.md', literal: '| Requirement | Kind | Name in code | Where | Used by |',
+    why: 'the consumers of a touched name are found once, by the reader that is already in the code' },
+  { file: 'prompts/existing-code-reader.md', literal: '`not inspected` is never written as `none found`',
+    why: 'a search that was not made reads as a proof that nobody uses the name' },
+  { file: 'phases/3-spec.md', literal: 'A changed name brings its consumers',
+    why: 'what happens to each consumer is a design decision, and the spec is where one is made' },
+  { file: 'phases/4-plan.md', literal: 'Each consumer the spec names has an owner or a check',
+    why: 'a consumer named in the spec and in no task file is handed to nobody' },
+  { file: 'prompts/plan-consistency-reader.md', literal: '**A consumer left behind.**',
+    why: 'the one reader handed both codebase.md and every task file can see a consumer no таск carries' },
 ];
 
 /**

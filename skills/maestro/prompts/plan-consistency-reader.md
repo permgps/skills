@@ -62,6 +62,12 @@ product:
 - **A prerequisite with no producer.** A task's Prerequisites names something no
   upstream task produces, or names a producer the task does not depend on, or a
   seam missing from the Seams table.
+- **A shared runtime resource.** Two task files name the same port, database,
+  container or cache under *Runtime resources*, and neither task depends on the
+  other. So does a check whose commands use one that its own row does not name.
+- **A consumer left behind.** A task changes a name for which `codebase.md`
+  lists a path under *Used by*, and no task owns that path or checks it through
+  the changed name.
 - **A producer/consumer disagreement.** The producer and a consumer of one seam
   disagree on a route, HTTP method, DTO field, migration, table, port or file
   name.
