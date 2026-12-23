@@ -131,15 +131,11 @@ npx skills add permgps/skills -s maestro -y  # only Maestro
 npx skills add permgps/skills -s scout -y    # only Scout
 ```
 
-**Not yet measured against GitHub itself:** the two-skill install was verified
-against a publish-shaped export of this repository. The default branch now
-carries both bundles, but an install from it has not yet been run and recorded.
-
 The `-y` matters: with two skills in the package, the CLI stops on a picker
-with **nothing pre-selected**, so pressing enter installs nothing. For Claude
-Code the skills land in `./.claude/skills/` — the preview line that mentions
-`.agents/` is wrong, the final summary is right. The full record, with the
-picker and real output, is in
+with **nothing pre-selected**, so pressing enter installs nothing. The files
+land in `./.agents/skills/`, and Claude Code reads them through links in
+`./.claude/skills/`. The full record of an install from GitHub, with the picker
+and real output, is in
 [`docs/install.md`](docs/install.md#from-the-published-repository).
 
 ### From A Local Checkout
@@ -194,11 +190,10 @@ newer version is out, the announcement names it and `npx skills update`;
 offline or on any error it says nothing. Set `MAESTRO_NO_UPDATE_CHECK=1` to turn
 the check off.
 
-No uninstall command is documented. To remove a skill, delete its installed
-directory (for example `.claude/skills/maestro`) and the hook entry of any
-guard you wired. `.maestro/` in your projects and the memory block in your
-`CLAUDE.md`/`AGENTS.md`/`GEMINI.md` are your record, not the skill's — they stay
-until you delete them.
+`npx skills remove maestro` removes a skill with its links. Delete the hook entry
+of any guard you wired yourself. `.maestro/` in your projects and the memory
+block in your `CLAUDE.md`/`AGENTS.md`/`GEMINI.md` are your record, not the
+skill's — they stay until you delete them.
 
 ### Developing Against The Checkout
 
@@ -1183,7 +1178,7 @@ and [`docs/parity-verification.md`](docs/parity-verification.md).
 - **The chat is not checked mechanically.** Validators hold every label and
   explanation the dashboard ships to the vocabulary; sentences composed at run
   time are covered by rules in the skill, which is a weaker guarantee.
-- **No uninstall command and no CI yet.** `npm run check` is run by hand.
+- **No CI yet.** `npm run check` is run by hand.
 
 ## For Contributors
 

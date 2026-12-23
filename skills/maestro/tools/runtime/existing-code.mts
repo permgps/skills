@@ -25,9 +25,9 @@ const log = createLogger('existing-code');
 
 /**
  * Root directories that hold Maestro's own record, version control, and host
- * and skill installs (`npx skills add` writes `.claude/skills/…`; DeepSeek
- * Harness keeps its project settings and skills under `.dsh/`). Nothing
- * under them is the project's code.
+ * and skill installs (`npx skills add` writes `.agents/skills/…` and links it
+ * from `.claude/skills/…`; DeepSeek Harness keeps its project settings and
+ * skills under `.dsh/`). Nothing under them is the project's code.
  */
 export const NOT_CODE_ROOT_DIRS: readonly string[] = ['.maestro', '.git', '.claude', '.agents', '.codex', '.gemini', '.dsh'];
 

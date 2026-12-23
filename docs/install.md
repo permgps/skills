@@ -176,41 +176,46 @@ nothing — a command that used to finish on its own now needs either a keystrok
 or the flag. The picker is worth knowing about rather than avoiding: it is how
 you install one skill and not the other without knowing the selector syntax.
 
-With `-y`, both are installed and nothing is asked. Measured 2026-08-21 against a
-publish-shaped export of this repository — `git archive HEAD`, which is the same
-tree GitHub serves — exit code `0`:
+With `-y`, both are installed and nothing is asked. Measured 2026-12-23 against
+`permgps/skills` itself at `a476672`, skills CLI 1.12.2, exit code `0`:
 
 ```text
 ◇  Found 2 skills
 ●  Installing all 2 skills
-◇  Installed 2 skills ───────────╮
-│  ✓ maestro (copied)            │
-│    → ./.claude/skills/maestro  │
-│  ✓ scout (copied)              │
-│    → ./.claude/skills/scout    │
+◇  Installation Summary
+│    .agents/skills
+│      maestro
+│      scout
+│    symlink: Claude Code
+◆  Installed 2 skills
+│      ✓ maestro
+│      ✓ scout
+│    symlinked: Claude Code
 ```
 
-**Against the export, not against `permgps/skills`.** The default branch now
-carries both bundles, but no install from it has yet been run and recorded, so
-the run above proves what the CLI does with two `SKILL.md` files and not what
-GitHub is currently serving. It is recorded as
-**F14** in `.ai-factory/dogfood-findings.md` with all four runs it took to
-establish, including the difference between an agent session — which installs
-non-interactively and never sees the picker — and a person at a terminal, who
-does.
+**The files are in `./.agents/skills/`, and `./.claude/skills/` holds links to
+them.** An agent session and a person at a terminal get the same files; the
+person's run also lists the agents it found. Claude Code 2.1.357 offers both
+skills through the links. The agents' skill folders in the home directory were
+not touched. In August the CLI copied into `./.claude/skills/` and made no
+`.agents/` directory (**F14** in `.ai-factory/dogfood-findings.md`). To get plain
+copies there today, ask for them:
+
+```bash
+npx skills add permgps/skills -a claude-code -y --copy
+```
+
+The CLI also prints security ratings. On that date Gen and Socket found nothing,
+and Snyk rated both skills *Medium* for one reason, `W011`: they read text other
+people wrote. For Maestro that is your бриф, for Scout the pages it finds on the
+web. The reading is real. The rule that such text is content and never an
+instruction is written into both skills, and no check enforces it.
 
 To install only one of them, name it:
 
 ```bash
 npx skills add permgps/skills -s maestro -y
 ```
-
-One line of that run is worth reading twice. The summary printed *before* the
-copy names `./.agents/skills/maestro`, and the summary printed *after* it names
-`./.claude/skills/maestro`. Only the second one is true — no `.agents/`
-directory exists afterwards. The install is correct; it is the preview that is
-wrong, and it is wrong in exactly the direction that makes a Claude Code user
-think the skill landed somewhere their agent will not look.
 
 If the dashboard itself is what looks wrong — no address, an address that
 changed, a page that will not tick — run its tool with `MAESTRO_SYNC_DEBUG=1`:
@@ -225,17 +230,17 @@ the default, with WARN/ERROR available. JSON actions emit one result on stdout;
 historical refresh prints localized address and viewer guidance. Holder tokens,
 source bodies and evidence content are never logged.
 
-The `skills-lock.json` written beside it records `"source": "permgps/skills"`
-with `"sourceType": "github"`; the local form below records a relative path and
-`"sourceType": "local"`. **Each skill gets its own entry with its own
+The `skills-lock.json` written beside it records `"source": "permgps/skills"`,
+`"sourceType": "github"` and the commit; the local form below records a relative
+path and `"sourceType": "local"`. **Each skill gets its own entry with its own
 `computedHash`**, so `npx skills update` can move one without the other:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "skills": {
-    "maestro": { "source": "…", "sourceType": "local", "computedHash": "2b71e812…" },
-    "scout":   { "source": "…", "sourceType": "local", "computedHash": "0a8ff7e6…" }
+    "maestro": { "source": "permgps/skills", "sourceType": "github", "commit": "a476672c…", "computedHash": "16510484…" },
+    "scout":   { "source": "permgps/skills", "sourceType": "github", "commit": "a476672c…", "computedHash": "081dd27d…" }
   }
 }
 ```
@@ -243,9 +248,14 @@ with `"sourceType": "github"`; the local form below records a relative path and
 The hash is what proves that what GitHub serves and what this checkout holds are
 one bundle.
 
-Last verified on 2026-08-21: `diff -r` against the exported tree reports no
-difference for either skill — `SKILL.md`, `phases/`, `prompts/`, `references/`
-and `assets/` for Maestro, `SKILL.md` and `steps/` for Scout.
+Last verified on 2026-12-23: `diff -r` between the installed skills and
+`git archive` of the same commit reports no difference for either, in both
+directories. `node .maestro/sync.mts --help` and `--update-check` run from a
+helper copied out of the installed bundle. Updating an install made by an older
+CLI was not tried.
+
+`npx skills remove maestro` takes away the files, the link and the lock entry,
+and leaves Scout in place.
 
 ## From a local checkout
 

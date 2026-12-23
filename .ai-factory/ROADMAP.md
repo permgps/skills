@@ -2990,11 +2990,6 @@ re-litigated:
   манифест. By the last hop an injected instruction is indistinguishable from the
   user's own decision. `B3` is written into Scout's boundary and into every
   субагент briefing, and — like `S6` in Maestro — it is a rule nothing validates.
-- **No install of both bundles from `permgps/skills` has been recorded.** The
-  default branch carries both now. What F14 establishes is what the CLI does with
-  two, against a `git archive HEAD` export, and `docs/install.md` says so. One
-  `npx skills add permgps/skills -y` in an empty directory settles it; the result
-  goes into that page.
 - **The Codex dispatch example describes a schema this machine does not run.**
   `references/codex.md` gives the `multi_agent_v2` shape (`task_name`,
   `fork_turns: "none"`). The local `codex-cli 0.163.0` has `multi_agent` on and
@@ -3045,3 +3040,9 @@ the tool was fixed to read finished прогоны. The figures are in
   reviewed and no defect found. So «a таск review almost never blocks» does not
   hold, and every таск keeps its review. The limits: one host, and labels
   written before the rule showed an example.
+
+- **No install of both bundles from `permgps/skills` has been recorded.**
+  Recorded 2026-12-23 in `docs/install.md`: `npx skills add permgps/skills -y`
+  at `a476672`, as an agent and as a person at a terminal. Both skills arrive
+  identical to the published tree and Claude Code finds them. The CLI now puts
+  the files in `.agents/skills/` and links them, which the page had denied.
