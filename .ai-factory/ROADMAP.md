@@ -2620,7 +2620,7 @@ Order: the first item goes first and alone, because it is a likely defect on
 the main host. The small wording rules follow, then the three planning rules,
 then the optional hook.
 
-- [ ] **A Worktree Starts From The Commit The Wave Was Handed** — name the
+- [x] **A Worktree Starts From The Commit The Wave Was Handed** — name the
   commit an isolated таск starts from, on every host.
   - **Gap:** `references/codex.md` and `references/dsh.md` pass
     `<integrated-base>` to `git worktree add`, and `phases/5-build.md` step 3
@@ -2646,8 +2646,11 @@ then the optional hook.
     tests.
   - **Cost:** step 3 of the build phase, one probe row in preflight, one check
     in the executor's brief, and the two host recipes. No state change.
+  - **Held by no check:** that a прогон runs the block it is given, and that an
+    executor really compares `HEAD` before its first write. The tests run the
+    phase's own commands and hold the wording. One host version was probed.
 
-- [ ] **Silence Is Not An Answer** — say what does not count as a reply at a
+- [x] **Silence Is Not An Answer** — say what does not count as a reply at a
   stop.
   - **Gap:** `SKILL.md` › *Asking A Question* excludes only «Не понял». An
     empty or cancelled reply, an option the host preselected, and time running
@@ -2658,8 +2661,10 @@ then the optional hook.
   - **Acceptance evidence:** the existing anchor covers the new sentence, and
     its test fails when the sentence is removed.
   - **Cost:** one sentence.
+  - **Held by no check:** what a host reports as an answer. A host that hands
+    over a preselected option as a reply cannot be told from a user who chose it.
 
-- [ ] **A Mock Behaves Like What It Replaces** — a mock carries the source of
+- [x] **A Mock Behaves Like What It Replaces** — a mock carries the source of
   its behaviour.
   - **Gap:** `prompts/executor.md` says what may be mocked, not how the mock
     must behave. A mock written from memory passes a test against an API that
@@ -2673,8 +2678,10 @@ then the optional hook.
     removal tests.
   - **Cost:** one sentence in the executor's brief and one row in the
     reviewer's.
+  - **Held by no check:** that the source named beside a mock says what the mock
+    does. The reviewer reads for it; no script looks at a mock.
 
-- [ ] **A Требование Keeps The Strength Of The User's Words** — «must»,
+- [x] **A Требование Keeps The Strength Of The User's Words** — «must»,
   «preferably» and «may» survive the manifest.
   - **Gap:** step 2 of `prompts/manifest-reader.md` compares numbers, negation
     and exceptions, not the strength of a request or the condition under which
@@ -2685,8 +2692,10 @@ then the optional hook.
   - **Acceptance evidence:** bundle anchors in the reader's brief and in
     `phases/1-manifest.md`, with removal tests.
   - **Cost:** two sentences in the brief, one in the phase, one in the spec.
+  - **Held by no check:** that the reader notices a lost «preferably». The
+    anchors hold the rule in the brief, not the reading.
 
-- [ ] **Frontmatter A Strict Installer Accepts** — refuse a value YAML would
+- [x] **Frontmatter A Strict Installer Accepts** — refuse a value YAML would
   misread.
   - **Gap:** `parseFrontmatter` in `scripts/validate/bundle-integrity.ts` reads
     line by line and accepts values a strict YAML parser rejects. An installer
@@ -2697,8 +2706,11 @@ then the optional hook.
   - **Acceptance evidence:** a test per refused and accepted shape, and both
     shipped bundles pass.
   - **Cost:** one check in the validator.
+  - **Held by no check:** what a given installer's own parser refuses. The
+    shapes were compared once with one YAML parser, and that comparison is not
+    part of `npm run check`.
 
-- [ ] **Scout Cites Only Pages It Opened** — a search snippet is not a source.
+- [x] **Scout Cites Only Pages It Opened** — a search snippet is not a source.
   - **Gap:** section 4 of `skills/scout/steps/2-search.md` asks where a finding
     came from, not that the page was opened. A snippet or a remembered address
     satisfies it.
@@ -2708,8 +2720,10 @@ then the optional hook.
     when the rule is removed. Whether a page was really opened is held by the
     text only.
   - **Cost:** one sentence in the step and one in the spec.
+  - **Held by no check:** that the page was opened. The text says so and nothing
+    compares a finding with the session's fetches.
 
-- [ ] **Таски That Share A Port Do Not Run Side By Side** — name the runtime
+- [x] **Таски That Share A Port Do Not Run Side By Side** — name the runtime
   resources a таск's checks need.
   - **Gap:** separate worktrees isolate files, not ports, databases,
     containers or caches, and the bundle says nothing about them. Two parallel
@@ -2721,8 +2735,11 @@ then the optional hook.
     compares the lists.
   - **Cost:** one row in the task file, one check in the reader's brief, one
     sentence in the executor's.
+  - **Held by no check:** that a row names what the check really uses. No script
+    compares the rows of two task files or reads a command for a port; the
+    plan-consistency reader does both by reading.
 
-- [ ] **A Changed Name Brings Its Consumers** — the existing-code reader says
+- [x] **A Changed Name Brings Its Consumers** — the existing-code reader says
   who uses what the work touches.
   - **Gap:** section 4 of `prompts/existing-code-reader.md` lists the touched
     names, not who uses them. A change to a shared function reaches its callers
@@ -2735,8 +2752,10 @@ then the optional hook.
   - **Acceptance evidence:** `CODEBASE_ANCHORS` rows with removal tests.
   - **Cost:** one column, one paragraph in the spec phase, one in the plan
     phase, one check in the consistency reader's brief.
+  - **Held by no check:** how thorough the search behind *Used by* was, and that
+    the spec answers for every path in it. `gate:g3` does not read either.
 
-- [ ] **Independent Modes Are Checked In Combination** — the spec lists the
+- [x] **Independent Modes Are Checked In Combination** — the spec lists the
   combinations it supports.
   - **Gap:** *Integrated Outcomes And Readiness* in `phases/3-spec.md` lists
     variants one at a time. A fault that needs two modes together has no check
@@ -2747,8 +2766,10 @@ then the optional hook.
     cross-product.
   - **Acceptance evidence:** bundle anchors with removal tests.
   - **Cost:** one paragraph in the spec phase, one in the plan phase.
+  - **Held by no check:** which modes are independent and whether the list is the
+    right one. That is the spec's judgement; the anchors hold that it is made.
 
-- [ ] **An Optional Guard Against A Silent Stop** — on Claude Code only, a hook
+- [x] **An Optional Guard Against A Silent Stop** — on Claude Code only, a hook
   the user may install refuses a turn that ends with work open and no question.
   - **Gap:** «A turn that is not a question is not a stop» in `SKILL.md` is
     prose and nothing else. A Claude Code `Stop` hook receives
@@ -2763,6 +2784,9 @@ then the optional hook.
   - **Acceptance evidence:** a test per blocking and silent case, including a
     session that is not driving the прогон and a 200 KB transcript line.
   - **Cost:** one file outside every прогон, its tests and an install section.
+  - **Held by no check:** that Claude Code calls the hook. Five live sessions on
+    2026-12-23 are recorded in `docs/install.md`, against a stub publisher; no
+    real прогон has run with it.
 
 - [ ] **The Stop After `git init` May No Longer Be Needed** — found while
   reproducing the first item, not part of the reading.
@@ -2803,6 +2827,16 @@ re-litigated:
 
 | Milestone | Date |
 |-----------|------|
+| An Optional Guard Against A Silent Stop | 2026-12-23 |
+| Independent Modes Are Checked In Combination | 2026-12-23 |
+| A Changed Name Brings Its Consumers | 2026-12-23 |
+| Таски That Share A Port Do Not Run Side By Side | 2026-12-23 |
+| Scout Cites Only Pages It Opened | 2026-12-23 |
+| Frontmatter A Strict Installer Accepts | 2026-12-23 |
+| A Требование Keeps The Strength Of The User's Words | 2026-12-23 |
+| A Mock Behaves Like What It Replaces | 2026-12-23 |
+| Silence Is Not An Answer | 2026-12-23 |
+| A Worktree Starts From The Commit The Wave Was Handed | 2026-12-23 |
 | An Unknown Helper Command Writes Nothing | 2026-12-06 |
 | A Closure With Exceptions Does Not Look Like A Clean One | 2026-12-06 |
 | The Repair Rules Survive A Compaction | 2026-12-06 |

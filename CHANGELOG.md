@@ -14,6 +14,58 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **An optional guard against a silent stop.** On Claude Code a turn that ends
+  with the прогон open and no question asked left the dashboard saying work was
+  under way. `tools/guard-stop.mts` is a `Stop` hook you may install yourself;
+  no прогон installs it and no bundle file names it. It sends the agent back
+  once, and only when the state is open with no `awaiting` or `interruptedAt`,
+  nothing runs in the background, and this session's own transcript shows a
+  publishing call under the прогон's holder token that succeeded. Anything it
+  cannot read lets the turn end. Installation, limits and the five live
+  sessions it was tried in are in `docs/install.md`.
+- **Independent modes are checked in combination.** Variants were listed one at
+  a time, so a fault that needs two modes together had no check. Where
+  behaviour depends on two or more independent modes, the spec now lists the
+  supported combinations in which one can change what the other does, the plan
+  gives each a check and an owner, and one line says what was left out. In
+  existing code one real project file goes through the main path.
+- **A changed name brings its consumers.** `codebase.md` listed the names the
+  work touches and not who uses them. Its table gains *Used by*: paths, `none
+  found` or `not inspected`, which are three different answers. The spec says
+  what happens to each consumer, errors, pagination and repeated calls
+  included; the plan gives each an owner or a check; the plan-consistency
+  reader reports one that no таск carries. A `codebase.md` from an older
+  прогон has no such column, and its consumers count as unknown.
+- **Таски that share a port do not run side by side.** A worktree isolates
+  files, never a port, a database, a container or a cache. Each task file now
+  has a *Runtime resources* row naming what its checks use. Two таски that name
+  one thing get separate names or an order through `blockedBy`, the
+  plan-consistency reader reports a pair that has neither, and an executor
+  that finds its resource taken reports it instead of stopping what holds it.
+- **Scout cites only pages it opened.** A search snippet or a remembered
+  address satisfied the rule that a finding names its source. A finding now
+  cites a page opened in this session.
+- **Frontmatter a strict installer accepts.** `npm run bundle` refuses an
+  unquoted frontmatter value that YAML would misread, such as one holding `: `
+  or ` #` or opening with a reserved character. An installer that rejects the
+  frontmatter skips the skill without a word.
+- **A требование keeps the strength of the user's words.** «Must»,
+  «preferably» and «may» survive the манифест, and so does a condition on when
+  a request applies. The manifest reader compares both.
+- **A mock behaves like what it replaces.** A comment beside a mock names where
+  its behaviour came from: a recorded response, types or documentation. The
+  reviewer returns a mock with no source as a blocking finding. Mocks of time
+  and randomness need none.
+- **Silence is not an answer.** An empty or cancelled reply, an option the host
+  preselected and time running out leave the question open, and it is asked
+  again.
+- **A worktree starts from the commit the wave was handed.** Claude Code starts
+  a subagent's worktree at the remote's default branch, and a прогон commits
+  locally without pushing, so in a project with a remote a later parallel wave
+  could start without the earlier ones. A probe reproduced it. The coordinator
+  now makes each worktree itself from the local `HEAD`, on every host, and an
+  executor compares `HEAD` with the commit it was handed before its first
+  write. The probes are in `docs/parity-verification.md` › *Worktree Base*.
 - **An unknown helper command writes nothing.** `sync.mts` sent every first
   argument it did not recognise to refresh, so `--help` or a mistyped
   `--plan-coverag` mirrored the state, started the viewer and opened a page,

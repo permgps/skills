@@ -680,7 +680,9 @@ what a blind reader must not see.
 
 dsh is a developer preview and its row in [the hosts specification](spec/hosts.md)
 reads *unverified*: the recipe was written from its documentation, and no run has
-gone from бриф to отчёт there. No git guard ships for it; see [the guard section](#optional-a-guard-against-destructive-git).
+gone from бриф to отчёт there. Neither optional
+guard ships for it; see [the git guard](#optional-a-guard-against-destructive-git)
+and [the stop guard](#optional-a-guard-against-a-silent-stop).
 
 ## Developing against the checkout
 

@@ -635,9 +635,9 @@ the rows. It names its Test surface: the signatures from `interfaces.md` its
 tests go through, never an internal module. The Seams table gives each seam its
 producer, consumers, integration owner and integration check. Fewer seam rows
 are better, because each is a contract two executors must both meet. The user
-never confirms a seam: they cannot judge one. Its header is exactly `| Seam |
-Producer task | Consumer tasks | Integration owner | Integration check |`, and
-a Producer task cell starts with таск ids — one, several separated by commas,
+never confirms a seam: they cannot judge one. Its header is exactly
+`| Seam | Producer task | Consumer tasks | Integration owner | Integration check |`,
+and a Producer task cell starts with таск ids — one, several separated by commas,
 or a range `02–13` — optionally followed by prose.
 
 **Each task file names who builds it.** Its `Model` row, between *Depends on*

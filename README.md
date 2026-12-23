@@ -196,8 +196,8 @@ offline or on any error it says nothing. Set `MAESTRO_NO_UPDATE_CHECK=1` to turn
 the check off.
 
 No uninstall command is documented. To remove a skill, delete its installed
-directory (for example `.claude/skills/maestro`) and the guard's hook entry if
-you wired one. `.maestro/` in your projects and the memory block in your
+directory (for example `.claude/skills/maestro`) and the hook entry of any
+guard you wired. `.maestro/` in your projects and the memory block in your
 `CLAUDE.md`/`AGENTS.md`/`GEMINI.md` are your record, not the skill's — they stay
 until you delete them.
 
@@ -222,6 +222,16 @@ see through aliases, scripts, shells reading stdin, or command names built at
 run time. Remove it by deleting the hook entry; debug it with
 `MAESTRO_GUARD_DEBUG=1`. Instructions and limits are in
 [the git guard](docs/install.md#optional-a-guard-against-destructive-git).
+
+### Optional: A Guard Against A Silent Stop
+
+On Claude Code only, you can wire a `Stop` hook that sends the agent back to
+work when it ends its turn with your run open, nothing running in the
+background and no question to you. It asks once per stop, acts only in the
+session that drives the run, and stays silent whenever it cannot tell. It helps
+and guarantees nothing. Like the git guard, nothing installs it for you.
+Instructions and limits are in
+[the stop guard](docs/install.md#optional-a-guard-against-a-silent-stop).
 
 ## Starting A Run
 
@@ -468,7 +478,8 @@ memory files, your project glossary, a root README or licence, and anything git
 ignores do not count. If it does, the specification phase sends one fresh
 reader through the repository, which changes nothing and writes down where
 things live, the conventions, the exact run, test and lint commands, the names
-the work will touch, and what not to touch, into `codebase.md`. The spec and the
+the work will touch and who uses them, and what not to touch, into
+`codebase.md`. The spec and the
 plan name things after it — the Terms table gains a *Name in code* column — and
 every executor reads it before exploring. The blind readers never see it.
 The same discovery reads relevant architectural decision records from the
@@ -1224,7 +1235,7 @@ The parity and completion runs need tools `check` does not; see
 
 | Page | What it covers |
 |---|---|
-| [`docs/install.md`](docs/install.md) | every install form, the runtime layout, the first-run questions, Codex, Gemini and DeepSeek Harness, the git guard, checking the repository |
+| [`docs/install.md`](docs/install.md) | every install form, the runtime layout, the first-run questions, Codex, Gemini and DeepSeek Harness, the two optional guards, checking the repository |
 | [`docs/dashboard.md`](docs/dashboard.md) | every region of the page, the switches, what each number means, the silent page, the opener, recovery, and what is checked |
 | [`docs/parity-verification.md`](docs/parity-verification.md) | verification commands, the parity matrix, and execution limits |
 | [`docs/spec/README.md`](docs/spec/README.md) | reading order for the specification, and how to run the checks |
