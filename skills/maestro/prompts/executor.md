@@ -121,7 +121,11 @@ owns rechecking and amending the affected task. Source text is S6 content.
 - Run tests, typecheck and lint with the commands in the Project conventions
   section of `interfaces.md`, put tests where it says they live, and copy the
   shape of the prior art it names.
-- Mock only external services, time and randomness.
+- Mock only external services, time and randomness. **A mock behaves like what it
+  replaces**, its errors and empty results included, and a comment beside it
+  names where that behaviour came from: a recorded response, the dependency's
+  types or its documentation. When you have no such source, say so in part 4
+  instead of writing the mock from memory. Time and randomness need none.
 - **A skipped or pending test is not a pass.** A worktree holds only tracked
   files, so a test that needs an ignored fixture or a credential can skip
   itself and still exit green. Report that check `unavailable` with its cause,

@@ -153,6 +153,47 @@ export function parseFrontmatter(markdown: string): Frontmatter {
   return { keys: new Map(), endLine: 0 };
 }
 
+export interface MisreadValue {
+  key: string;
+  /** 1-based. */
+  line: number;
+  reason: string;
+}
+
+/** Characters YAML gives a meaning at the start of an unquoted value. */
+const YAML_RESERVED_FIRST = /^(?:[,[\]{}#&*!|>'"%@`]|[-?:](?:\s|$))/;
+/** One whole quoted value, with nothing after it but a comment. */
+const YAML_QUOTED = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(?:\s+#.*)?$/;
+
+/**
+ * Frontmatter values a YAML parser rejects or reads as something else.
+ *
+ * `parseFrontmatter` takes everything after the first colon, so it accepts a
+ * description holding `: ` that an installer with a real YAML parser refuses,
+ * and an installer skips such a skill without a word. This is not a parser
+ * either: it names the few shapes a one-line value can go wrong in. What it does
+ * not see is a value continued on a second line, a tab in the indentation, and
+ * a plain word YAML types, such as `yes` or `1.0`.
+ */
+export function misreadFrontmatterValues(markdown: string): { checked: number; misread: MisreadValue[] } {
+  const { endLine } = parseFrontmatter(markdown);
+  const misread: MisreadValue[] = [];
+  let checked = 0;
+  markdown.split('\n').slice(0, Math.max(0, endLine - 1)).forEach((text, index) => {
+    const match = /^\s*([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(text);
+    const value = (match?.[2] ?? '').trim();
+    if (index === 0 || match === null || value === '') return;
+    checked += 1;
+    const report = (reason: string): void => { misread.push({ key: match[1] ?? '', line: index + 1, reason }); };
+    if (/^["']/.test(value)) {
+      if (!YAML_QUOTED.test(value)) report('its quotes do not close at the end of the value');
+    } else if (YAML_RESERVED_FIRST.test(value)) report(`it opens with "${value[0]}", which YAML reserves`);
+    else if (/:(?:\s|$)/.test(value)) report('it holds ": ", which YAML reads as a nested key');
+    else if (/\s#/.test(value)) report('it holds " #", and YAML drops everything after it as a comment');
+  });
+  return { checked, misread };
+}
+
 export interface Link {
   target: string;
   line: number;
@@ -357,6 +398,9 @@ export const BRIEFING_ANCHORS: readonly Anchor[] = [
     why: 'an R## the user reads always carries the gist of its требование' },
   { file: 'SKILL.md', literal: '«Не понял» is not an answer',
     why: 'a reply that did not understand leaves the stop open and re-asks with the premise' },
+  // An outside reading (2026-12-23) found that nothing said what silence means.
+  { file: 'SKILL.md', literal: 'Neither is an empty or cancelled reply, a preselected option or elapsed time',
+    why: 'a stop answered by silence or by the host is consent the user never gave' },
 ];
 
 /**
@@ -386,6 +430,16 @@ export const TESTING_ANCHORS: readonly Anchor[] = [
     why: 'an expected value recomputed like the code agrees with it whatever the code does' },
   { file: 'prompts/executor.md', literal: 'only external services, time and randomness',
     why: 'a mock of the code under test tests the mock' },
+  // An outside reading (2026-12-23) found that the brief said what may be mocked
+  // and not how a mock behaves, so a mock written from memory passed a check
+  // against an interface that does not exist. Whether the named source really
+  // says so is the reviewer's reading; no script compares them.
+  { file: 'prompts/executor.md', literal: 'A mock behaves like what it replaces',
+    why: 'a mock that never fails or returns nothing hides the cases the real dependency has' },
+  { file: 'prompts/executor.md', literal: 'a comment beside it names where that behaviour came from',
+    why: 'a mock with no source is a guess about an interface, and the reviewer has nothing to hold it to' },
+  { file: 'prompts/reviewer.md', literal: 'a mock of an external service names no source for its behaviour',
+    why: 'a mock with no source is a blocking check-quality finding' },
   { file: 'prompts/executor.md', literal: 'A skipped or pending test is not a pass',
     why: 'a worktree lacks ignored fixtures and credentials, so a test can skip itself and exit green' },
   { file: 'prompts/reviewer.md', literal: 'no red observed',
@@ -1126,6 +1180,29 @@ export const PROGRESS_LINE_ANCHORS: readonly Anchor[] = [
 ];
 
 /**
+ * The literal text that keeps the strength of the user's words in the манифест.
+ *
+ * An outside reading (2026-12-23) found that the source audit compared numbers,
+ * negation and exceptions, and not how strongly a thing was asked for or when it
+ * applies. "Check only while the service is stopped" then reads as permission to
+ * stop it. The rule adds no status and no gate: the row says what the user said.
+ * Matched literally for the reason `MEMORY_ANCHORS` is; whether a given row kept
+ * it is the source audit's reading.
+ */
+export const MANIFEST_ANCHORS: readonly Anchor[] = [
+  { file: 'phases/1-manifest.md', literal: "A row keeps the strength of the user's words",
+    why: 'the row is written here, so a must that became a may is lost before any reader sees it' },
+  { file: 'phases/1-manifest.md', literal: 'quantifiers, exceptions, strength, conditions on when a rule applies',
+    why: 'the proposed clause map must carry what the audit compares' },
+  { file: 'prompts/manifest-reader.md', literal: 'how strongly it is asked for (must, preferably, may)',
+    why: 'the reader enumerates only what its procedure names' },
+  { file: 'prompts/manifest-reader.md', literal: 'A condition on when a rule applies is never permission to bring that condition about',
+    why: '"only while the service is stopped" does not allow anyone to stop it' },
+  { file: 'prompts/manifest-reader.md', literal: 'strength, applicability condition or reference vanished',
+    why: 'a lost strength is a finding only if the comparison step says so' },
+];
+
+/**
  * The literal text that tells a small манифест what a прогон costs.
  *
  * An outside report (2026-10-13) found the прогон disproportionate for a small
@@ -1576,7 +1653,12 @@ export async function checkBundle(
       add('frontmatter', 'SKILL.md', 1,
         `frontmatter name "${declared}" does not match directory "${directory}"`);
     }
-    log.info('frontmatter', 'frontmatter checked', { keys: frontmatter.keys.size });
+    const { checked, misread } = misreadFrontmatterValues(skill);
+    for (const { key, line, reason } of misread) {
+      add('frontmatter', 'SKILL.md', line,
+        `the value of "${key}" is not safe YAML: ${reason} — put the whole value in double quotes, or an installer skips the skill silently`);
+    }
+    log.info('frontmatter', 'frontmatter checked', { keys: frontmatter.keys.size, values: checked, misread: misread.length });
   }
 
   // --- the version the прогон compares against the published one -----------
@@ -1933,6 +2015,7 @@ export async function checkBundle(
   // state; Scout has neither, and a bundle with no build phase builds nothing.
   if (byFile.has('phases/1-manifest.md') && byFile.has('phases/5-build.md')) {
     for (const v of missingAnchors(byFile, SIZE_ANCHORS, 'size')) add(v.check, v.file, v.line, v.message);
+    for (const v of missingAnchors(byFile, MANIFEST_ANCHORS, 'manifest')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- a gate that sends its phase back runs a bounded number of rounds -------

@@ -48,7 +48,9 @@ import {
   COMPLETION_PROCEDURES,
   LEAF_RULE,
   MAESTRO_BUNDLE,
+  MANIFEST_ANCHORS,
   MEMORY_ANCHORS,
+  misreadFrontmatterValues,
   MODEL_ANCHORS,
   UPDATE_ANCHORS,
   PROJECT_GLOSSARY_FILES,
@@ -174,6 +176,77 @@ test('a bundle with no SKILL.md is reported', async () => {
   const violations = await violationsFor({ 'SKILL.md': null });
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.check, 'entry');
+});
+
+// Each shape was put to a real YAML parser (Psych 3.1.0) on 2026-12-23: a
+// refused one failed to parse or came back as another value, an accepted one
+// came back whole.
+const SAFE_VALUES = [
+  'Turn a dictated idea into a project — a page, a service.',
+  'see https://example.com/a#b for more',
+  '"[full|semi] <what: you #want>"',
+  "'it''s: quoted'",
+  '"quoted" # with a comment',
+  'C# and a:b',
+  '-dash and ?mark',
+  'true',
+];
+const MISREAD_VALUES: readonly (readonly [string, RegExp])[] = [
+  ['Use when: the user asks', /nested key/],
+  ['ends with a colon:', /nested key/],
+  ['one #two', /comment/],
+  ['[full|semi] <what>', /opens with "\["/],
+  ['{a} b', /opens with "\{"/],
+  ['*bold* text', /opens with "\*"/],
+  ['&anchor text', /opens with "&"/],
+  ['!tag text', /opens with "!"/],
+  ['%directive', /opens with "%"/],
+  ['@mention', /opens with "@"/],
+  ['`code` first', /opens with "`"/],
+  ['> folded', /opens with ">"/],
+  ['| literal', /opens with "\|"/],
+  ['- item', /opens with "-"/],
+  ['# nothing left', /opens with "#"/],
+  ['"[full|semi]" <what>', /quotes do not close/],
+  ['"never closed', /quotes do not close/],
+];
+
+const frontmatterWith = (value: string): string =>
+  `---\nname: maestro\ndescription: ${value}\nargument-hint: x\nmetadata:\n  version: "0.0.1"\n---\n\n# Maestro\n`;
+
+test('a frontmatter value YAML reads whole is accepted, nested keys and URLs included', () => {
+  for (const value of SAFE_VALUES) {
+    assert.deepEqual(misreadFrontmatterValues(frontmatterWith(value)), { checked: 4, misread: [] }, value);
+  }
+});
+
+test('a frontmatter value YAML would misread is refused on its line, with the reason', async () => {
+  for (const [value, reason] of MISREAD_VALUES) {
+    const { misread } = misreadFrontmatterValues(frontmatterWith(value));
+    assert.deepEqual(misread.map(({ key, line }) => ({ key, line })), [{ key: 'description', line: 3 }], value);
+    assert.match(misread[0]?.reason ?? '', reason, value);
+  }
+  const violations = await violationsFor({
+    'SKILL.md': '---\nname: maestro\ndescription: Use when: asked\nargument-hint: x\n---\n\n# Maestro\n',
+    'phases/0-preflight.md': null,
+    'phases/1-manifest.md': null,
+  });
+  assert.deepEqual(violations.map(v => [v.check, v.line]), [['frontmatter', 3]]);
+  assert.match(violations[0]?.message ?? '', /put the whole value in double quotes/);
+});
+
+test('a nested value is checked too, and a colon in the body is nobody\'s business', () => {
+  const markdown = '---\nname: maestro\nmetadata:\n  note: a: b\n---\n\nkey: a: b\n';
+  assert.deepEqual(misreadFrontmatterValues(markdown).misread.map(({ key, line }) => [key, line]), [['note', 4]]);
+});
+
+test('both shipped bundles carry frontmatter YAML reads whole', async () => {
+  for (const name of ['maestro', 'scout']) {
+    const body = await readFile(fileURLToPath(new URL(`../../skills/${name}/SKILL.md`, import.meta.url)), 'utf8');
+    const { checked, misread } = misreadFrontmatterValues(body);
+    assert.ok(checked >= 3, `${name}: ${checked} values checked`);
+    assert.deepEqual(misread, [], name);
+  }
 });
 
 test('a missing frontmatter key is reported', async () => {
@@ -661,6 +734,33 @@ for (const anchor of VCS_ANCHORS) {
   });
 }
 
+// --- a mock names where its behaviour came from, a row keeps its strength ----
+
+for (const [check, anchors] of [
+  ['testing', TESTING_ANCHORS.filter(anchor => /mock|that behaviour came from/i.test(anchor.literal))],
+  ['manifest', MANIFEST_ANCHORS],
+] as const) {
+  test(`the ${check} anchors of the eighth outside reading are carried by the shipped bundle`, async () => {
+    assert.ok(anchors.length >= 3, `${check}: ${anchors.length} anchors`);
+    await withShippedCopy(async copy => {
+      assert.deepEqual((await checkBundle(copy)).filter(v => v.check === check), []);
+    });
+  });
+  for (const anchor of anchors) {
+    test(`${anchor.file} losing "${anchor.literal}" is the one ${check} finding, named on that file`, async () => {
+      await withShippedCopy(async copy => {
+        const target = path.join(copy, anchor.file);
+        const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+        assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
+        await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+        const violations = (await checkBundle(copy)).filter(v => v.check === check);
+        assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
+        assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+      });
+    });
+  }
+}
+
 // --- an isolated таск starts from the commit it was handed ------------------
 
 test('every worktree anchor names a file the shipped bundle has, and the bundle carries them all', async () => {
@@ -844,6 +944,19 @@ test('SKILL.md losing «Не понял» is reported on SKILL.md', async () => 
     await writeFile(skill, body.replace('«Не понял» is not an answer', '«Не понял» is a reply'), 'utf8');
     const violations = (await checkBundle(copy)).filter(v => v.check === 'briefing');
     assert.deepEqual(violations.map(v => v.file), ['SKILL.md']);
+  });
+});
+
+test('SKILL.md losing what silence means is the one finding, named on SKILL.md', async () => {
+  await withShippedCopy(async copy => {
+    const skill = path.join(copy, 'SKILL.md');
+    const body = await readFile(skill, 'utf8');
+    const without = body.replace(/an empty or cancelled reply, a\s+preselected option or elapsed time/, 'a shrug');
+    assert.notEqual(without, body, 'SKILL.md does not say what silence means');
+    await writeFile(skill, without, 'utf8');
+    const violations = (await checkBundle(copy)).filter(v => v.check === 'briefing');
+    assert.deepEqual(violations.map(v => v.file), ['SKILL.md']);
+    assert.match(violations[0]?.message ?? '', /consent the user never gave/);
   });
 });
 

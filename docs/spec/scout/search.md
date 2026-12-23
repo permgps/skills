@@ -44,12 +44,16 @@ Everything else the table holds is context for that column.
 Twenty products studied from their landing pages yields knowledge of landing
 pages. That is not nothing, and it is not what it looks like.
 
-So: **every finding carries where it came from**, and anything read off a product's
-own marketing is recorded as a *claim*, not a fact. «Product X supports подгруппы»
-is a claim when its source is Product X. The distinction survives into the
-question the grill asks, because a user answering «do you need подгруппы?» is
-entitled to know whether the twenty products really have them or twenty landing
-pages say so.
+So: **every finding carries where it came from**, and only a page opened in
+this session is a source. A search snippet is written by the search engine, and
+a remembered address by nobody: both cite a page nobody read, and the finding
+looks exactly like one that was. The rule is in every subagent's brief, because
+the subagent is the only one that opens pages; whether it did is held by the
+text and nothing else. Anything read off a product's own marketing is recorded
+as a *claim*, not a fact. «Product X supports подгруппы» is a claim when its
+source is Product X. The distinction survives into the question the grill asks,
+because a user answering «do you need подгруппы?» is entitled to know whether
+the twenty products really have them or twenty landing pages say so.
 
 ## Fan-out, and the schema that makes it survivable
 

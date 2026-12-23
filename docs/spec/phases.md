@@ -121,6 +121,11 @@ already knows.
 - **«Не понял» is not an answer.** The stop stays open and the question is asked
   again, in the same round, with the premise it was missing. It is not the
   register's trigger, which keeps its own words ([`dials.md`](dials.md)).
+- **Silence is not an answer either**, at any stop of the прогон: not an empty
+  or cancelled reply, not an option the host preselected, not elapsed time. A
+  host whose question tool returned nothing has asked nothing, and the stop
+  stays open. Held as wording in `SKILL.md`; nothing can see a прогон that took
+  silence for consent.
 - **A delegated reply is recorded as the option it chose.** «Как советуешь» or a
   bare «да» goes into `answers.md` with the selected option's full text on a
   `Chosen:` line, and that text is shown back to the user. The entry shape is in
@@ -895,7 +900,7 @@ free.
 ### Tests An Executor Writes
 
 A check that was never seen failing can pass by construction. On a first
-build nothing used to catch that: fail → pass was asked of repairs only. Four
+build nothing used to catch that: fail → pass was asked of repairs only. Five
 rules close it, all in the executor brief:
 
 - **Red observed.** Every required check an executor writes is seen failing on
@@ -909,6 +914,12 @@ rules close it, all in the executor brief:
   or oracle, never recomputed the way the code computes them. Tests go through
   the Test surface, not the internals. Only external services, time and
   randomness are mocked.
+- **A mock behaves like what it replaces, and says how it knows.** A comment
+  beside it names the source of its behaviour: a recorded response, the
+  dependency's types or its documentation. A mock of an external service with
+  no source is a blocking check-quality finding, because a test against a
+  remembered interface passes whatever the real one does. Time and randomness
+  need no source.
 - **A skipped or pending test is not a pass.** A worktree holds only tracked
   files, so a test that needs an ignored fixture or a credential can skip itself
   and still exit green. Such a check is `unavailable` with its cause.

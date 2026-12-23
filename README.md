@@ -536,7 +536,9 @@ Every stop carries its answers. Your host shows them as choices when it can,
 or the question numbers them; one is marked as the run's recommendation with a
 one-clause reason, and **your own words are always accepted** beyond the
 options. «Не понял» is not an answer: the same question comes back with the
-premise it was missing, and in briefing it costs no round. An id never travels
+premise it was missing, and in briefing it costs no round. Neither is an empty
+or cancelled reply, a preselected option or elapsed time: the run waits for
+your words. An id never travels
 alone — you see «R03 — оплата картой», not «R03».
 
 | Stop | When | Modes | What you can answer |

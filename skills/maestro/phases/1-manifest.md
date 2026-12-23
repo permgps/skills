@@ -124,6 +124,10 @@ it:
 
 - Ids are `R01`, `R02`, … in the order they appear in the бриф.
 - One asked-for thing per row. Two things joined by "and" are two rows.
+- **A row keeps the strength of the user's words** — must, preferably, may — and
+  any condition on when it applies. «Желательно» never becomes "must", and
+  "only while the service is stopped" stays a condition, never a permission to
+  stop it. Strength is wording, not a status.
 - Include what the user said, not what it implies. An implication is depth, and
   depth is applied in the specification phase.
 - **`manifest.md` holds text and nothing else.** No status column, no notes. An
@@ -164,7 +168,8 @@ host capability. G1 remains pending. No other phase may proceed on a draft.
 
 1. Build a proposed clause map in working memory using exact original spans.
    Do not send that inventory to the reader. Preserve numeric limits, negation,
-   quantifiers, exceptions, references and normative examples.
+   quantifiers, exceptions, strength, conditions on when a rule applies,
+   references and normative examples.
 2. Open [manifest-reader.md](../prompts/manifest-reader.md). Dispatch it with
    only redacted source snapshots and candidate manifest; start a fresh context,
    never fork your reasoning. Record actual dispatchId/readerId and input digests.

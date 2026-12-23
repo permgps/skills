@@ -367,9 +367,8 @@ Five things every stop owes the reader:
 - **The answer that changes something, visibly available.** A stop exists
   because something is still open; a question offering only agreement asks
   the user to ratify a decision they were not shown making.
-- **Their own words, always, beyond whatever you offered.** The options are a
-  shortcut, never the whole set: no list you wrote holds everything they might
-  say about their project.
+- **Their own words, always, beyond whatever you offered.** No list you wrote
+  holds everything they might say about their project.
 - **One option marked as the прогон's choice, with its reason in one clause.**
   How briefing records the reply is in `phases/2-briefing.md`.
 - **A write before the words, once this прогон has a state.** The last write
@@ -382,7 +381,8 @@ Five things every stop owes the reader:
 **`R##` never travels alone.** In anything the user reads, an id carries a short
 gist of its требование: «R03 — оплата картой», never a bare «R03».
 
-**«Не понял» is not an answer.** The stop stays open and the same question comes
+**«Не понял» is not an answer. Neither is an empty or cancelled reply, a
+preselected option or elapsed time.** The stop stays open and the same question comes
 again with the premise it was missing; a register switch keeps its own triggers (*The Dials*).
 
 **A turn that is not a question is not a stop.** The прогон ends its turn in

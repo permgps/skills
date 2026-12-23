@@ -193,6 +193,9 @@ check-quality finding when:
 - an assertion recomputes the implementation: its expected value is derived
   the way the code derives it, not taken from the task file's literal or
   oracle;
+- a mock of an external service names no source for its behaviour — a recorded
+  response, the dependency's types or its documentation — or behaves otherwise
+  than the source it names. Mocks of time and randomness need none;
 - a skipped or pending test counted as passed, where it should be
   `unavailable` with its cause;
 - a repair's follow-up check has no fail → restore → pass control: failing on

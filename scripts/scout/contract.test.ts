@@ -301,9 +301,9 @@ const GRILL_ANCHORS = [
 
 const fromRoot = (relative: string): URL => new URL(`../../${relative}`, import.meta.url);
 
-const missingAnchors = async (relative: string): Promise<string[]> => {
-  const body = await readFile(fromRoot(relative), 'utf8');
-  return GRILL_ANCHORS.filter(anchor => !body.includes(anchor))
+const missingAnchors = async (relative: string, anchors: readonly string[] = GRILL_ANCHORS): Promise<string[]> => {
+  const body = (await readFile(fromRoot(relative), 'utf8')).replace(/\s+/g, ' ');
+  return anchors.filter(anchor => !body.includes(anchor))
     .map(anchor => `${relative} does not say "${anchor}"`);
 };
 
@@ -313,4 +313,19 @@ test('the shipped grill step states both delegation rules', async () => {
 
 test('the Scout specification states both delegation rules', async () => {
   assert.deepEqual(await missingAnchors('docs/spec/scout/steps.md'), []);
+});
+
+// --- a source is a page that was opened --------------------------------------
+// Held by wording for the same reason. Whether a субагент really opened the
+// page it names is not checkable here: Scout never sees the pages.
+
+const SOURCE_RULE = 'only a page opened in this session is a source';
+
+test('the shipped search step says what a source is, and tells the субагент that reads the page', async () => {
+  assert.deepEqual(await missingAnchors('skills/scout/steps/2-search.md',
+    [SOURCE_RULE, 'a source is a page you opened yourself']), []);
+});
+
+test('the Scout specification says what a source is', async () => {
+  assert.deepEqual(await missingAnchors('docs/spec/scout/search.md', [SOURCE_RULE]), []);
 });

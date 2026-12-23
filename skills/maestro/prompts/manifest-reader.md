@@ -42,13 +42,17 @@ manifest finding.
 
 1. Read every source from start to finish, independently of the candidate.
 2. Enumerate each requested condition: numbers, maxima/minima, all/any/only,
-   negation, exceptions, referenced behavior and examples defining an outcome.
-   Record exact quote and code-point start/end (zero-based; end exclusive).
+   negation, exceptions, how strongly it is asked for (must, preferably, may),
+   conditions on when it applies, referenced behavior and examples defining an
+   outcome. A condition on when a rule applies is never permission to bring that
+   condition about: "check only while the service is stopped" does not allow
+   stopping the service. Record exact quote and code-point start/end (zero-based; end exclusive).
 3. Classify each span as requirement or context. Context needs exclusionReason;
    a normative example is a requirement, not background. Look for clauses that
    were never numbered by the coordinator.
 4. Compare each condition to candidate R text. Map all relevant requirementIds.
-   If a limit, negation, exception or reference vanished, return a finding with
+   If a limit, negation, exception, strength, applicability condition or
+   reference vanished, or a strength was raised or lowered, return a finding with
    sourceId, quote, offsets, affected R IDs and the missing condition. An omitted
    requirement may have no R ID yet; request a new row. Do not invent its ID.
 5. Check the reverse direction: each R row must have source support. An inferred

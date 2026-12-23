@@ -189,11 +189,18 @@ rows cannot supply a missing current mapping or enlarge that frozen agreement.
    Superseding controls retain the check and selection basis; stale fingerprints
    make the result incomplete. Unrelated requirements may still pass.
 
+**A row keeps the strength of the user's words.** «Желательно» stays
+"preferably" and never becomes "must", and a condition on when a rule applies
+stays a condition: "check only while the service is stopped" does not permit
+stopping it. This is wording, not a status: a preferred требование is numbered,
+planned and checked like any other, and acceptance reads the strength off the
+row. The source audit compares both; no script does.
+
 ### Decision Table
 
 | Condition | Record / owner | Next action / exit |
 |---|---|---|
-| Lost number, quantifier, negation, exception, normative example or reference | failed audit / manifest | correct draft and clause map; redispatch up to two corrections; unresolved third failure stops incomplete |
+| Lost number, quantifier, negation, exception, strength (must / preferably / may), applicability condition, normative example or reference | failed audit / manifest | correct draft and clause map; redispatch up to two corrections; unresolved third failure stops incomplete |
 | Fresh complete audit | passed audit and baseline / manifest | present agreement; briefing then G1 |
 | Missing independent context or return | incomplete audit / manifest | explain capability; G1 pending; never self-audit |
 | Added source or altered manifest | append source/mapping/audit / manifest | invalidate affected acceptance; re-audit before agreement |
