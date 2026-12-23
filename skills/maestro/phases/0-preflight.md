@@ -60,11 +60,11 @@ point, the landing check and the resume commit check depend on one.
 
 **Do not read any of the three off the host's name.** The first end-to-end
 прогон ran under Claude Code, where worktrees are a documented capability, and
-its worktrees did not come up: the host decides whether it is inside a
-repository when the session starts, and a `git init` run after that does not
-change its mind. Committing worked in the same прогон, which is the shape this
-failure has — the capabilities are separate answers and one of them being true
-says nothing about the next. Reading a repository and writing to it are
+the worktrees it asked the host for did not come up: the host decides whether it
+is inside a repository when the session starts, and a `git init` run after that
+does not change its mind. Committing worked in the same прогон, which is the
+shape this failure has — the capabilities are separate answers and one of them
+being true says nothing about the next. Reading a repository and writing to it are
 two answers too: `git status` passes a repository whose git directory the
 прогон cannot write.
 

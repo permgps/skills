@@ -411,15 +411,16 @@ neither irreversible nor outward-facing: removing `.git` undoes both, and
 nothing is pushed. The question is about the shape of the прогон, which is what
 `full` hands to Maestro.
 
-**On Claude Code a successful initialisation stops the прогон, in every mode
-including `full`.** That host settles whether it is inside a repository when its
-session starts, and a later `git init` does not reopen the question
-([`hosts.md`](hosts.md), Claude Code). So the step prints the user's arguments verbatim
-as one block, `/maestro <arguments>`, tells them to start a new session in this
-directory and paste it, and writes nothing under `.maestro/`. On every other
-host the прогон continues, and preflight's worktree probe still decides whether
-worktrees come up. A first commit on a branch that had none does not stop on
-any host: that session already began inside a repository.
+**A successful initialisation stops the прогон on no host.** It goes on to the
+dials in the same session, in every mode, as it does after a first commit on a
+branch that had none, and preflight's worktree probe still decides whether
+worktrees come up. Until 2026-12-23 Claude Code was the exception: that host
+settles whether it is inside a repository when its session starts, and a later
+`git init` does not reopen the question, so the прогон ended there and handed
+the user a line to paste into a new session. That limit is on the worktrees the
+host makes itself. The build phase makes its own, and three sessions that ran
+`git init` built and landed whole waves
+([`hosts.md`](hosts.md), Claude Code).
 
 The step belongs to a new прогон started by `/maestro`. Recovering a прогон that
 stopped without finishing reads `state.js` and never passes through it: such a

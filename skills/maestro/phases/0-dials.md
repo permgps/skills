@@ -49,13 +49,12 @@ Do not add build folders to it: an excluded path makes a later landing's
 `git add` refuse. When a line fails, run none after it, show git's own output,
 and continue without version control, saying so in one line.
 
-**On Claude Code, a successful `git init` ends this прогон here, in every mode.**
-That host decides whether it is inside a repository when its session starts, and
-a later `git init` does not change its mind. Print the user's arguments verbatim as one
-block, `/maestro <arguments>`, and tell them to start a new session in this
-directory and paste it. Write nothing under `.maestro/` and raise no dashboard.
-On every other host, and after a first commit alone on any host, go on. The
-preflight worktree probe still decides whether worktrees come up.
+**A successful `git init` ends this прогон on no host.** Go on to the dials in
+this session, as after a first commit alone, and never ask for a new one. Claude
+Code decides at session start whether it is inside a repository and does not
+look again, but that limits only the worktrees the host makes itself; this
+прогон makes its own. The preflight worktree probe still decides whether
+worktrees come up.
 
 A прогон that continues without version control says so again in the
 announcement (preflight step 6). A прогон being recovered reads `state.js`

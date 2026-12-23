@@ -8,6 +8,11 @@
 // under `<!-- maestro:worktree:raise -->` against the three shapes a project
 // can have. What it cannot show is a host raising a tree on its own; that is a
 // manual record in `docs/parity-verification.md`.
+//
+// The last test starts outside any repository and runs the init block of
+// `phases/0-dials.md` first, because a прогон that ran `git init` goes on in the
+// same session on every host. It holds the commands, not the host: what Claude
+// Code does in such a session is the record *A Wave After `git init`*.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,19 +20,26 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { landCandidate } from '../../skills/maestro/tools/runtime/landing.mts';
+import type { RunState } from '../state/contract.ts';
 import { worktree } from '../state/paths.ts';
 
-const PHASE = fileURLToPath(new URL('../../skills/maestro/phases/5-build.md', import.meta.url));
+const phase = (name: string): string => fileURLToPath(new URL(`../../skills/maestro/phases/${name}`, import.meta.url));
 const SLUG = 'landing-page';
 
-/** The fenced block after a marker, with the run's slug and the таск's number filled in. */
-async function block(marker: string, number: string): Promise<string> {
-  const text = await readFile(PHASE, 'utf8');
+/** The fenced block after a marker, exactly as the phase file carries it. */
+async function fenced(file: string, marker: string): Promise<string> {
+  const text = await readFile(phase(file), 'utf8');
   const at = text.indexOf(marker);
-  assert.ok(at >= 0, `5-build.md carries no ${marker}`);
+  assert.ok(at >= 0, `${file} carries no ${marker}`);
   const fence = /```sh\n([\s\S]*?)```/.exec(text.slice(at));
-  assert.ok(fence, `no fenced sh block follows ${marker} in 5-build.md`);
-  const body = fence[1] ?? '';
+  assert.ok(fence, `no fenced sh block follows ${marker} in ${file}`);
+  return fence[1] ?? '';
+}
+
+/** A build phase block with the run's slug and the таск's number filled in. */
+async function block(marker: string, number: string): Promise<string> {
+  const body = await fenced('5-build.md', marker);
   assert.ok(body.includes('<slug>') && body.includes('<NN>'), 'the block names the run and the таск, not a fixed path');
   return body.split('<slug>').join(SLUG).split('<NN>').join(number);
 }
@@ -48,8 +60,8 @@ function must(cwd: string, env: NodeJS.ProcessEnv, command: string): string {
   return run.out;
 }
 
-/** A repository whose first commit is pushed when it has a remote, and `local` further commits that are not. */
-async function repo(shape: { remote: boolean; local: number }): Promise<Repo> {
+/** An empty project outside any repository, with an identity git can commit under. */
+async function bareProject(): Promise<Repo> {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'worktree-base-')));
   const home = path.join(root, 'home');
   const project = path.join(root, 'project');
@@ -62,6 +74,12 @@ async function repo(shape: { remote: boolean; local: number }): Promise<Repo> {
     GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid',
     GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid',
   };
+  return { root, project, env };
+}
+
+/** A repository whose first commit is pushed when it has a remote, and `local` further commits that are not. */
+async function repo(shape: { remote: boolean; local: number }): Promise<Repo> {
+  const { root, project, env } = await bareProject();
   must(project, env, 'git init -q');
   await writeFile(path.join(project, 'a.txt'), 'base\n', 'utf8');
   must(project, env, 'git add -- a.txt && git commit -q -m base');
@@ -138,4 +156,37 @@ test('dropping a landed tree removes it with its branch, so the same таск ca
     assert.equal(must(r.project, r.env, 'git branch --list "maestro-*"'), '');
     assert.equal(sh(r.project, r.env, await raise('03')).code, 0);
   });
+});
+
+test('a project that starts with no repository is initialised, builds a wave of two, and hands both to the next wave', async () => {
+  const r = await bareProject();
+  try {
+    await writeFile(path.join(r.project, 'package.json'), '{}\n', 'utf8');
+    assert.notEqual(sh(r.project, r.env, 'git rev-parse --is-inside-work-tree').code, 0, 'the project must start outside any repository');
+    // The phase runs the lines in order and none after a failure; `set -e` is that rule.
+    must(r.project, r.env, `set -e\n${await fenced('0-dials.md', '<!-- maestro:vcs:init -->')}`);
+    const first = must(r.project, r.env, 'git rev-parse HEAD');
+
+    const wave = [['01', 'a.txt', 'R01'], ['02', 'b.txt', 'R02']] as const;
+    for (const [number] of wave) assert.equal(must(r.project, r.env, await raise(number)), `base ${first} head ${first}`);
+    for (const [number, file] of wave) await writeFile(path.join(r.project, worktree(SLUG, Number(number)), file), `${number}\n`, 'utf8');
+
+    for (const [number, file, requirement] of wave) {
+      const tree = path.join(r.project, worktree(SLUG, Number(number)));
+      // The phase names no merge command; a patch of the tree is one way to do it.
+      must(tree, r.env, `git add -A && git diff --cached --binary HEAD > '${path.join(r.root, number)}.patch'`);
+      must(r.project, r.env, `git apply '${path.join(r.root, number)}.patch' && git add -- ${file}`);
+      must(r.project, r.env, `git commit -q -m '${number} Build ${file}' --trailer 'Maestro-Run: ${SLUG}' --trailer 'Requirements: ${requirement}' -- ${file}`);
+      const candidate = { slug: SLUG, tasks: [{ id: number, status: 'review', requirementIds: [requirement], zone: [file], files: [file], commits: [] }] };
+      const landed = await landCandidate(candidate as unknown as RunState, number, r.project);
+      assert.equal(landed.kind, 'landed', JSON.stringify(landed));
+      must(r.project, r.env, await drop(number));
+    }
+
+    must(r.project, r.env, await raise('03'));
+    const next = path.join(r.project, worktree(SLUG, 3));
+    assert.deepEqual([await readFile(path.join(next, 'a.txt'), 'utf8'), await readFile(path.join(next, 'b.txt'), 'utf8')], ['01\n', '02\n'],
+      'the second wave starts with everything the first one landed');
+    assert.equal(must(r.project, r.env, 'git status --porcelain'), '');
+  } finally { await rm(r.root, { recursive: true, force: true }); }
 });
