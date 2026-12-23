@@ -197,9 +197,9 @@ With `-y`, both are installed and nothing is asked. Measured 2026-12-23 against
 them.** An agent session and a person at a terminal get the same files; the
 person's run also lists the agents it found. Claude Code 2.1.357 offers both
 skills through the links. The agents' skill folders in the home directory were
-not touched. In August the CLI copied into `./.claude/skills/` and made no
-`.agents/` directory (**F14** in `.ai-factory/dogfood-findings.md`). To get plain
-copies there today, ask for them:
+not touched. To get plain copies in `./.claude/skills/` and no `.agents/`
+directory, ask for them (this is the form **F14** in
+`.ai-factory/dogfood-findings.md` measured in August):
 
 ```bash
 npx skills add permgps/skills -a claude-code -y --copy
@@ -251,8 +251,15 @@ one bundle.
 Last verified on 2026-12-23: `diff -r` between the installed skills and
 `git archive` of the same commit reports no difference for either, in both
 directories. `node .maestro/sync.mts --help` and `--update-check` run from a
-helper copied out of the installed bundle. Updating an install made by an older
-CLI was not tried.
+helper copied out of the installed bundle.
+
+**Updating an older install works too.** On the same date `npx skills update -y`
+(CLI 1.12.2) was run over four installs: `v0.0.14-alpha` put in by CLI 1.7.2,
+`v0.0.2-alpha` and `v0.0.14-alpha` put in by CLI 1.5.23, and the `--copy` form.
+Each ended identical to the published tree and kept its layout, links or copies.
+Without `-y` a person is asked to choose first, and nothing changes until they do.
+An install from before Scout stays with Maestro alone; the CLI names Scout as new
+and leaves adding it to you.
 
 `npx skills remove maestro` takes away the files, the link and the lock entry,
 and leaves Scout in place.
