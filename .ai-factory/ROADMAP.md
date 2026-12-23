@@ -1231,7 +1231,9 @@ re-litigated:
   against the words its executor was given, and a defect in an ordinary таск
   would surface at G4, later and with no таск attached. **Revisit when** our own
   прогоны show that a таск review almost never blocks: then the reviewers cost
-  something and find nothing, whatever shape they have.
+  something and find nothing, whatever shape they have. **Measured 2026-12-23,
+  and not met:** in two finished прогоны 45 of the 61 таски reviewed carry a
+  defect a review found, for 10.8% and 5.1% of the units.
 
 ### Not From A Прогон: A Fourth Outside Reading
 
@@ -2118,7 +2120,9 @@ is a cost we have not measured.
     which is prose. The cache-read ratio is per model, so units are a ratio to
     each model's own input price and the output says when models are mixed. The
     reader's run over this repository's own transcripts found 2.03 lines per
-    call.
+    call. **Measured 2026-12-23** on four finished прогоны. The gaps it found
+    were fixed first: a finished прогон was refused once its project had moved
+    on, and the labels прогоны really wrote reached no таск.
 
 - [x] **The Cut Is Sized By The Volume Of Change** — stop a small build from
   being cut into many thin таски, each paying a cold start, a G3 reading, a
@@ -2224,8 +2228,14 @@ is a cost we have not measured.
       - whether an estimate is accurate;
       - whether a merge or a kept thin таск was right;
       - whether a reason for more than 12 таски is true.
-    - The ceiling stays borrowed until a real прогон's `estimatedLines` is
-      measured against its changed lines. No прогон has yet run under the rule.
+    - **Measured 2026-12-23: the ceiling stays at about 3,000 and is no longer
+      borrowed.** In the two прогоны that carry estimates, таски of 2,000 to
+      5,000 lines cost less per line than smaller ones, drew no more review
+      defects per line, and none was handed off. The median таск changed 1.15
+      and 1.31 times its estimate, so estimates still run low, by less than the
+      readings above showed. Peak context turned out not to size a таск: it
+      stops where the host compacts. Two прогоны on one host say nothing about a
+      higher ceiling.
 
 - [x] **One Event, One Turn** — let the orchestrator handle what one event
   needs in a single turn instead of one turn per step, since every turn
@@ -2274,7 +2284,7 @@ is a cost we have not measured.
   - **Cost:** one helper option and a paragraph in the build phase. Turns are
     saved on every landing of every run.
   - **Closed 2026-10-23, ahead of its start condition, by the user's decision.**
-    The count of orchestrator calls per landed таск on a real прогон is still
+    The count of orchestrator calls per landed таск on a real прогон was then
     pending (`docs/parity-verification.md` › *Cost Measurement*). The user chose
     to build first. The check the helper makes is worth keeping even if the
     saving turns out small. The "before" figure stays obtainable from a прогон
@@ -2332,10 +2342,12 @@ is a cost we have not measured.
       - whether a message really held what the rule says;
       - the probe's blind spot: a concurrent host whose subagent reads slower
         than the delay.
-    - **Pending:** orchestrator calls per landed таск before and after, on
-      comparable прогоны through `npm run metrics:cost`. If landing messages
-      turn out to be a small share, that number is recorded and the helper's
-      check stays.
+    - **Measured 2026-12-23, and not comparable:** 62.6 orchestrator calls per
+      landed таск in a прогон that ran mostly before the change, 40.5 and 149.4
+      in two after it. Those two differ from each other more than either does
+      from the first, so no saving is claimed. All orchestrator calls together
+      were 8.5% and 18.1% of the units of those two, which bounds what landing
+      messages can cost. The helper's check stays.
 
 **Considered and declined in the same reading**, recorded so it is not
 re-litigated:
@@ -2347,7 +2359,8 @@ re-litigated:
   (`phases/5-build.md`, step 4), and dependents launch behind a blocker in
   `review`. So no review holds a commit or a wave. Our five risk categories
   decide *what* a reviewer checks, not *whether* a таск is reviewed. The revisit
-  condition is unchanged, and the measurement item above makes it checkable.
+  condition is unchanged. The measurement item above made it checkable, and on
+  2026-12-23 it was not met.
 - **review after the commit, beside the next wave.** This is already here, for
   the same reason as above.
 - **one re-review per таск, scoped to the fix, with the rest left to a final
@@ -2982,18 +2995,6 @@ re-litigated:
   This was to be fixed when *A Models Dial* touched that file. That item closed on
   2026-10-11 and left the example as it was, so no item carries it now: read the
   v1 schema again, then add its shape beside the v2 one.
-- **What review costs is not measured.** `scripts/metrics` reads the run state
-  and nothing else, so it sees no tokens. The decision to keep a review for
-  every таск (third outside reading, 2026-10-09) rests on how phase 6 is built,
-  not on numbers. Its revisit condition, «a таск review almost never blocks», can
-  be read from the review files of finished прогоны without measuring tokens.
-  **2026-10-23:** *A Run's Cost Is Measured From The Host's Own Log* (sixth
-  outside reading) is the item that produces the numbers. The tool exists
-  (`npm run metrics:cost`); no прогон has been measured with it yet.
-  **2026-12-23:** it needs no new прогон. Four finished прогоны under contract 10
-  carry `estimatedLines` on every таск, and host session files of the same dates
-  are still on disk for three of them. The same measurement fills the volume
-  ceiling's pending row in `docs/parity-verification.md`.
 - **The Codex, Gemini CLI and dsh rows in `docs/spec/hosts.md` read
   *unverified*:** no complete прогон has been run on any of them. A row moves to
   *supported* when one has, and not when the documentation says a capability
@@ -3022,3 +3023,14 @@ contracts 2, 3, 7 and 10. This update changed no code.
   tried on a real state in memory. All twelve recorded states hold strings.
 - **The two-bundle tree was not published.** `origin/main` holds both `SKILL.md`
   files. The install from it stays open above.
+
+Closed the same day by the first measurement with `npm run metrics:cost`, after
+the tool was fixed to read finished прогоны. The figures are in
+`docs/parity-verification.md` › *Four Finished Прогоны, Measured 2026-12-23*.
+
+- **What review costs is not measured.** Reviewers took 10.8% of the units in a
+  прогон of 47 таски and 5.1% in one of 14. A review found a defect in 37 of
+  the 47 and in 8 of the 14, 45 of 61 together. A third прогон had two таски
+  reviewed and no defect found. So «a таск review almost never blocks» does not
+  hold, and every таск keeps its review. The limits: one host, and labels
+  written before the rule showed an example.
