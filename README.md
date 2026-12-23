@@ -22,7 +22,7 @@ its own.
 **Neither skill needs the other.** Each runs without the other, and Scout ends
 at a block of text.
 
-**Status: `0.0.14-alpha`.** Four прогона have carried a бриф to a finished отчёт
+**Status: `0.0.15-alpha`.** Four прогона have carried a бриф to a finished отчёт
 with all four gates passed on Claude Code. One of the four modes has never been
 run, Codex, Gemini CLI and DeepSeek Harness are unverified, and Scout has not
 yet run in front of a real прогон — see [Limitations](#limitations) and

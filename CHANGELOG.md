@@ -12,8 +12,23 @@ a finished отчёт with all four gates passed, but one of the four modes has 
 been run at all and two findings about concurrent orchestrators stand open. A
 number that claimed more than that would be claiming it falsely.
 
-## Unreleased
+## v0.0.15-alpha — 2026-12-23
 
+Gates that stop, git that is checked first, and a cost that is measured.
+`CONTRACT_VERSION` stays `10`. Every gate now has a bound on its rounds and asks
+you when it is reached. Version control is offered before the first question and
+proven writable before the briefing, and Maestro makes its own worktrees from
+the commit a wave starts at. The plan is cut by the volume of change, an
+executor's return is checked before it is read, and `npm run metrics:cost` says
+what a run cost. OpenSpec requirements are read and exported, and DeepSeek
+Harness is mapped but unverified.
+
+To update, run `npx skills update` in the project.
+
+- **Installing and updating are measured against GitHub.** Both skills arrive
+  from `permgps/skills` identical to the published tree, and older installs
+  update to it. The skills CLI puts the files in `.agents/skills/` and links them
+  from `.claude/skills/`; the README and `docs/install.md` said the opposite.
 - **A finished run can be measured after its project moves on.**
   `npm run metrics:cost` and `npm run metrics` refused any state whose evidence
   no longer matched the files, which is every finished run in a project somebody
