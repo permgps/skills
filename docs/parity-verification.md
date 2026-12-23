@@ -928,8 +928,8 @@ run a parallel wave under the new step. In `acceptEdits` a субагент's
 `git -C <workspace> rev-parse HEAD` was refused like every other Bash call that
 no rule allows; an executor needs Bash for its checks and for the `commit:` line
 of its return, so the comparison asks for no permission a build did not already
-need. The mid-session row suggests the stop after `git init` on Claude Code may
-no longer be needed; that is a roadmap item, not a change made here.
+need. The mid-session row was one tree and one write; *A Wave After `git init`*
+below repeats it with whole waves.
 
 The repeatable half is `worktree-base.test.ts`. It runs the phase's raise and
 drop blocks against a remote with unpushed commits, a remote with none and no
@@ -940,6 +940,48 @@ left. `WORKTREE_ANCHORS` holds the wording.
 node --test scripts/validate/worktree-base.test.ts
 npm run bundle
 ```
+
+## A Wave After `git init` — 2026-12-23
+
+On Claude Code a прогон that ran `git init` used to stop and ask for a new
+session, because the host could not raise worktrees until then. The прогон now
+raises its own. These probes ask whether a whole build works in the session that
+ran `git init`: two таски at once, their landings, and a second wave on top.
+Same host, versions and flags as *Worktree Base*, plus `--allowedTools
+'Bash(git *)' 'Bash(node *)'`. Each session began in a new folder outside any
+repository. The control's repository and first commit were made before its session.
+
+| Session | `git init` | Wave 1 trees = local `HEAD` | Wave 1 together | Landed | Wave 2 tree = wave 1's last commit | Refused calls |
+|---|---|---|---|---|---|---|
+| 1 | inside | `d94425e`, both | 15.1 s | `4296688`, `2eb36c2` | `2eb36c2` | none |
+| 2 | inside | `65e856b`, both | 14.3 s | `eb6ee8a`, `ab045ef` | `ab045ef` | none |
+| 3 | inside | `65e856b`, both | 15.6 s | `5265bbb`, `5d33824` | `5d33824` | none |
+| control | before | `383274d`, both | 14.4 s | `7bb77ae`, `9e279a8` | `9e279a8` | none |
+
+Sessions 2 and 3 share a first commit hash: same files, same message, same second.
+
+The session typed `git init` itself. The rest of the init block, and the raise
+and drop blocks, were run by a small script that reads them from the phase files,
+so the model could not reword them. Wave 1 was two субагенты launched in one
+message. Each wrote its file in its own tree and ran a test there. The figures
+come from git and from the host's transcripts, never from what the model said.
+Every landed commit, wave 2's included, was then put at `HEAD` of a clone and
+given to the shipped `--land` check: 12 of 12 accepted, and all 12 refused when
+the таск named another requirement.
+
+**So the session that ran `git init` builds in parallel like any other.** The
+host itself still does not notice the new repository: its transcript gives the
+branch as `HEAD` in the three sessions and as `main` in the control. That
+affects only what the host makes itself, such as `isolation: "worktree"`, which
+the build phase does not use.
+
+Limits of this record. It is one host version and one model, in `claude -p` and
+not an interactive session. It is not a full прогон: no run state was published,
+so `--land` was asked about the commits afterwards and not during the wave. The
+host's own checkpoints and `/rewind` were not looked at.
+
+The repeatable half is in `worktree-base.test.ts`, which runs the init, raise
+and drop blocks as one sequence.
 
 ## See Also
 
