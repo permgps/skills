@@ -40,6 +40,9 @@ export const MAPPED_HOST_VERSION = '2.1.309';
 /** What the host writes in place of a model for its own local messages. */
 export const SYNTHETIC_MODEL = '<synthetic>';
 
+/** The system record the host writes where it compacted a context. */
+export const COMPACTION_SUBTYPE = 'compact_boundary';
+
 /** Each usage kind's price as a multiple of the same model's uncached input. */
 export interface PriceRatios {
   input: number;
@@ -107,6 +110,12 @@ export interface Context {
    * records it replayed even when its new calls carry no skill.
    */
   skillsSeen: string[];
+  /**
+   * When the host compacted this context, ISO 8601. A context that was compacted
+   * peaks where the host compacts, whatever its work was, so its peak says
+   * nothing about size. Not counted for a subagent written into its parent's file.
+   */
+  compactedAt: string[];
   /** In time order. */
   calls: Call[];
 }
@@ -276,7 +285,7 @@ export async function readTranscripts(logDir: string): Promise<Transcripts> {
   for (const job of await listFiles(logDir)) {
     const context: Context = {
       kind: job.kind, sessionId: job.sessionId, file: job.file,
-      descriptionSource: 'none', inlineSidechain: false, skillsSeen: [], calls: [],
+      descriptionSource: 'none', inlineSidechain: false, skillsSeen: [], compactedAt: [], calls: [],
       ...job.agentId === undefined ? {} : { agentId: job.agentId },
     };
     if (job.meta !== undefined && await exists(job.meta)) {
@@ -321,6 +330,13 @@ export async function readTranscripts(logDir: string): Promise<Transcripts> {
         if (agentId !== undefined && description !== undefined) descriptionsFromResults.set(agentId, description);
         continue;
       }
+      if (record['type'] === 'system' && record['subtype'] === COMPACTION_SUBTYPE) {
+        const compacted = text(record['timestamp']);
+        if (compacted === undefined || (job.kind === 'main' && record['isSidechain'] === true)) continue;
+        context.compactedAt.push(compacted);
+        log.debug('transcripts', 'context compacted by the host', { file: job.file, at: compacted });
+        continue;
+      }
       if (record['type'] !== 'assistant') continue;
       // Read before the dedupe, so a replayed record still says whose session this is.
       const skill = text(record['attributionSkill']);
@@ -355,7 +371,7 @@ export async function readTranscripts(logDir: string): Promise<Transcripts> {
         const agentId = text(record['agentId']) ?? 'unknown';
         owner = inline.get(agentId) ?? {
           kind: 'subagent', sessionId: job.sessionId, agentId, file: job.file,
-          descriptionSource: 'none', inlineSidechain: true, skillsSeen: [], calls: [],
+          descriptionSource: 'none', inlineSidechain: true, skillsSeen: [], compactedAt: [], calls: [],
         };
         if (!inline.has(agentId)) {
           inline.set(agentId, owner);

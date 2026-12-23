@@ -33,9 +33,10 @@ import {
   type StageId,
   type TaskStatus,
 } from '../state/contract.ts';
-import { readState } from '../state/read.ts';
+import { readRecordedState } from '../state/read.ts';
 import type { ScopeProgress } from '../state/verification.ts';
 import { projectState } from '../state/projection.ts';
+import { describeDrift, evidenceDrift, type EvidenceDrift } from './evidence-drift.ts';
 import { retrospect, type SignalGroup } from './signals.ts';
 import { shareOf, type StageShareOf } from './shares.ts';
 
@@ -113,6 +114,8 @@ export interface Measurement {
   lifecycle: 'active' | 'closed' | 'historical';
   outcome: string | null;
   verificationEstablished: boolean;
+  /** How far the files the прогон's checks cite have moved since; no figure here depends on it. */
+  evidenceDrift: EvidenceDrift;
   scopeProgress: ScopeProgress;
   conformance: { g4: string; passed: number; failed: number; incomplete: number };
   /** The five signal classes, in their fixed order. */
@@ -168,7 +171,7 @@ function byModel(state: RunState, pick: (task: RunState['tasks'][number]) => num
   return counts;
 }
 
-export function measure(state: RunState): Measurement {
+export function measure(state: RunState, drift: EvidenceDrift = 'not recorded'): Measurement {
   const projection = projectState(state);
   const results = Object.values(projection.summary?.requirementResults ?? {});
   const stages: StageMeasure[] = STAGE_IDS.map(id => {
@@ -226,6 +229,7 @@ export function measure(state: RunState): Measurement {
     lifecycle: projection.lifecycle,
     outcome: projection.outcome ?? null,
     verificationEstablished: projection.verificationEstablished,
+    evidenceDrift: drift,
     scopeProgress: projection.scopeProgress,
     conformance: {
       g4: projection.g4,
@@ -288,6 +292,7 @@ export function render(m: Measurement): string {
   row('  lifecycle', m.lifecycle);
   row('  outcome', m.outcome ?? '—');
   row('  verification', m.verificationEstablished ? 'established' : 'not established');
+  row('  recorded evidence', describeDrift(m.evidenceDrift));
   row('  G4', m.conformance.g4);
   row('  requirements', `${m.conformance.passed} passed, ${m.conformance.failed} failed, ${m.conformance.incomplete} incomplete`);
 
@@ -327,8 +332,11 @@ export async function main(target: string, json: boolean): Promise<number> {
   log.info('run', 'measuring прогон', { target, json });
 
   let state: RunState;
+  let drift: EvidenceDrift;
   try {
-    state = await readState(target);
+    const recorded = await readRecordedState(target);
+    state = recorded.state;
+    drift = evidenceDrift(recorded);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     log.error('run', 'state could not be read', { target, reason });
@@ -336,7 +344,7 @@ export async function main(target: string, json: boolean): Promise<number> {
     return 2;
   }
 
-  const measurement = measure(state);
+  const measurement = measure(state, drift);
   process.stdout.write(json ? `${JSON.stringify(measurement, null, 2)}\n` : render(measurement));
 
   log.info('run', 'прогон measured', {

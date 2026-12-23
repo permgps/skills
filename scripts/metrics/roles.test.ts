@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cleanCell, parseTables } from '../validate/spec-integrity.ts';
-import { DISPATCH_PREFIX, PROBE_KEY, ROLE_OF_KEY, WRITER_KEYS, parseDispatchLabel, roleOf } from './roles.ts';
+import {
+  DISPATCH_PREFIX, LABEL_ALIASES, PROBE_KEY, ROLE_OF_KEY, WRITER_KEYS, parseDispatchLabel, roleOf, taskOf, type DispatchLabel, type TaskIndex,
+} from './roles.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PROMPTS = path.join(ROOT, 'skills/maestro/prompts');
@@ -55,21 +57,96 @@ test('SKILL.md and the dials specification state the label the measurement reads
   }
 });
 
+/** A state with three таски, one of them repaired under two defects. */
+const INDEX: TaskIndex = {
+  tasks: new Set(['02', '03', '05', 'AR-1']),
+  defects: new Map([['DF-1', '03'], ['DF-12', '05'], ['DF-13', '05'], ['DF-99', '77']]),
+};
+const served = (description: string): string | null => {
+  const label = parseDispatchLabel(description);
+  assert.ok(!('unattributed' in label), description);
+  return taskOf(label, INDEX);
+};
+const parsed = (description: string): Exclude<DispatchLabel, { unattributed: unknown }> => {
+  const label = parseDispatchLabel(description);
+  assert.ok(!('unattributed' in label), description);
+  return label;
+};
+
 test('a label with a таск id gives the brief and the id', () => {
-  assert.deepEqual(parseDispatchLabel('maestro:executor 03 build the engine'), { roleKey: 'executor', taskId: '03' });
+  assert.equal(parsed('maestro:executor 03 build the engine').roleKey, 'executor');
+  assert.equal(served('maestro:executor 03 build the engine'), '03');
+});
+
+test('the labels recorded прогоны wrote around the id name the same таск', () => {
+  for (const label of ['maestro:executor task 05', 'maestro:reviewer re-review task 05', 'maestro:executor repair 05', 'maestro:reviewer re-review 05',
+    'maestro:executor retry task 05: finish the menu']) {
+    assert.equal(served(label), '05', label);
+  }
+});
+
+test('a defect id names the таск the state records it against', () => {
+  assert.equal(served('maestro:executor repair DF-12'), '05');
+  assert.equal(served('maestro:executor evidence DF-1'), '03');
+  assert.equal(served('maestro:executor repair DF-12, DF-13'), '05', 'two defects of one таск');
+});
+
+test('an id the state does not hold, or a defect of an unknown таск, matches nothing', () => {
+  for (const label of ['maestro:executor task 04', 'maestro:executor 5', 'maestro:executor repair DF-2', 'maestro:executor repair DF-99', 'maestro:executor replay C-012',
+    'maestro:executor 03-05']) {
+    assert.equal(served(label), null, label);
+  }
+});
+
+test('a label naming several таски belongs to none of them', () => {
+  for (const label of ['maestro:executor task 03, 05', 'maestro:executor 03 and 05', 'maestro:reviewer 03/05', 'maestro:executor repair DF-1 + DF-12']) {
+    assert.equal(served(label), null, label);
+  }
+  assert.equal(served('maestro:executor 03, 2 files left'), '03', 'a count after the id is not a second таск');
+  assert.equal(served('maestro:executor 03: build the engine after 02'), '03', 'a таск the title mentions is not a second one');
+});
+
+test('a number that counts something else is never read as a таск', () => {
+  for (const label of ['maestro:reviewer wave 02', 'maestro:executor retry 02', 'maestro:reviewer round 03', 'maestro:task-reader task files 02']) {
+    assert.equal(served(label), null, label);
+  }
+});
+
+test('the role keys recorded прогоны invented are read through a listed alias, and the label says which', () => {
+  const read = (description: string): [string, string | undefined, boolean, string | null] => {
+    const label = parsed(description);
+    return [label.roleKey, label.alias, label.repair, taskOf(label, INDEX)];
+  };
+  assert.deepEqual(read('maestro:review task 05'), ['reviewer', 'review', false, '05']);
+  assert.deepEqual(read('maestro:re-review task 05 (second)'), ['reviewer', 're-review', false, '05']);
+  assert.deepEqual(read('maestro:repair executor DF-12'), ['executor', 'repair executor', true, '05']);
+  assert.deepEqual(read('maestro:repair diagnostician DF-12'), ['repair-diagnostician', 'repair diagnostician', true, '05']);
+  assert.deepEqual(read('maestro:strategy review SR-1'), ['strategy-reviewer', 'strategy review', false, null]);
+  assert.equal(parsed('maestro:reviewer task 05').alias, undefined);
+  assert.deepEqual(parseDispatchLabel('maestro:repair 05'), { unattributed: 'unknown role key', roleKey: 'repair' });
+  assert.deepEqual(parseDispatchLabel('maestro:strategy 05'), { unattributed: 'unknown role key', roleKey: 'strategy' });
+});
+
+test('every alias leads to a role, and none shadows a shipped brief', () => {
+  for (const [alias, key] of Object.entries(LABEL_ALIASES)) {
+    assert.ok(Object.hasOwn(ROLE_OF_KEY, key), alias);
+    assert.equal(Object.hasOwn(ROLE_OF_KEY, alias.split(' ')[0]!), false, alias);
+  }
 });
 
 test('punctuation after the таск id is not part of the id', () => {
   for (const label of ['maestro:executor 03: build the engine', 'maestro:executor 03, retry', 'maestro:executor 03.', 'maestro:executor 03;']) {
-    assert.deepEqual(parseDispatchLabel(label), { roleKey: 'executor', taskId: '03' }, label);
+    assert.equal(served(label), '03', label);
   }
-  assert.deepEqual(parseDispatchLabel('maestro:reviewer AR-1'), { roleKey: 'reviewer', taskId: 'AR-1' });
-  assert.deepEqual(parseDispatchLabel('maestro:reviewer — wave 2'), { roleKey: 'reviewer', taskId: null });
+  assert.equal(served('maestro:reviewer AR-1'), 'AR-1');
+  assert.equal(served('maestro:reviewer — wave 2'), null);
 });
 
 test('a label without a таск id gives the brief and no id', () => {
-  assert.deepEqual(parseDispatchLabel('maestro:standards-reader'), { roleKey: 'standards-reader', taskId: null });
-  assert.deepEqual(parseDispatchLabel('maestro:probe'), { roleKey: 'probe', taskId: null });
+  for (const key of ['standards-reader', 'probe']) {
+    assert.equal(parsed(`maestro:${key}`).roleKey, key);
+    assert.equal(served(`maestro:${key}`), null);
+  }
 });
 
 test('free text without the prefix is unattributed, never matched by resemblance', () => {
@@ -92,6 +169,7 @@ test('the first executor of a таск is an executor and a later one is repair'
   assert.equal(roleOf('executor', 0), 'executor');
   assert.equal(roleOf('executor', 1), 'repair');
   assert.equal(roleOf('executor', 3), 'repair');
+  assert.equal(roleOf('executor', 0, true), 'repair', 'a label that says repair needs no earlier executor');
 });
 
 test('the roles of the other briefs do not depend on how many executors came before', () => {
@@ -109,10 +187,14 @@ test('a 200 KB adversarial description is read in linear time', () => {
     `maestro:executor${' '.repeat(200_000)}`,
     `${'maestro:'.repeat(25_000)}`,
     `maestro:${'-'.repeat(200_000)}!`,
+    `maestro:executor ${'a '.repeat(100_000)}`,
+    `maestro:executor task ${'05, '.repeat(50_000)}`,
+    `maestro:executor ${'a-'.repeat(100_000)}5`,
   ];
   for (const input of inputs) {
     const started = performance.now();
-    parseDispatchLabel(input);
+    const label = parseDispatchLabel(input);
+    if (!('unattributed' in label)) taskOf(label, INDEX);
     assert.ok(performance.now() - started < 200, `took too long on a ${input.length}-character input`);
   }
 });
@@ -121,7 +203,7 @@ test('a writer label is a producer, has no brief file, and is not mistaken for a
   const briefs = await shippedKeys();
   for (const key of WRITER_KEYS) {
     assert.equal(briefs.includes(key), false, `${key} has no brief file`);
-    assert.deepEqual(parseDispatchLabel(`maestro:${key}`), { roleKey: key, taskId: null });
+    assert.equal(parsed(`maestro:${key}`).roleKey, key);
     assert.equal(roleOf(key, 0), 'producer');
   }
 });

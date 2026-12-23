@@ -12,7 +12,7 @@ import {
 import { serializeState } from '../state/write.ts';
 import { main, measureCost, parseArgs, render, type CostMeasurement, type GitFacts } from './cost.ts';
 import {
-  SENTINEL, assistantLine, callLines, dispatchResultLine, userLine, writeSession, writeSubagent,
+  SENTINEL, assistantLine, callLines, compactionLine, dispatchResultLine, userLine, writeSession, writeSubagent,
 } from './fixtures/transcripts.ts';
 import { readTranscripts, unitsOf, type Usage } from './transcripts.ts';
 
@@ -408,6 +408,47 @@ test('a real recorded contract-2 state is refused exactly as measure refuses it'
   }
 });
 
+test('contexts labelled the way recorded прогоны labelled them reach their таск, their repair and their review', async () => {
+  const state = runState([]);
+  state.tasks[0] = { ...state.tasks[0]!, estimatedLines: 900 };
+  const defect = state.verification!.version === 3 ? state.verification!.defects[0]! : undefined;
+  assert.ok(defect && defect.parentTaskId === '01');
+  const calls = (id: string, minute: number): string[] =>
+    [assistantLine({ id: `msg_${id}`, at: at(minute), sidechain: true, agentId: id, usage: { input: 10, output: 10 } })];
+  const m = measureCost(state, await transcriptsOf(async logDir => {
+    await writeSession(logDir, 'run', [assistantLine({ id: 'msg_o', at: at(1), usage: { input: 10, output: 10 } })]);
+    await writeSubagent(logDir, 'run', 'a-build', calls('a-build', 2), 'maestro:executor task 01');
+    await writeSubagent(logDir, 'run', 'a-review', calls('a-review', 3), 'maestro:review task 01');
+    await writeSubagent(logDir, 'run', 'a-fix', calls('a-fix', 4), `maestro:executor repair ${defect.id}`);
+    await writeSubagent(logDir, 'run', 'a-again', calls('a-again', 6), 'maestro:reviewer re-review task 01');
+    await writeSubagent(logDir, 'run', 'a-lost', calls('a-lost', 7), 'maestro:executor repair DF-404');
+  }), changedBy({ '01': 840 }));
+
+  assert.deepEqual(m.executors.map(entry => [entry.agentId, entry.role, entry.taskId, entry.changedLines]), [
+    ['a-build', 'executor', '01', 840], ['a-fix', 'repair', '01', 840], ['a-lost', 'repair', 'unmatched', 'not recorded'],
+  ]);
+  assert.deepEqual(m.reviews.map(entry => [entry.agentId, entry.taskId, entry.blocked]), [['a-again', '01', 'yes'], ['a-review', '01', 'yes']]);
+  assert.equal(m.sources.contextsReadByAlias, 1);
+  assert.deepEqual(m.unattributed, []);
+  assert.match(render(m), /labels read by alias\s+1 context\(s\)/);
+});
+
+test('a прогон whose evidence changed after it finished is measured, and the output says so', async () => {
+  await withProject(async project => {
+    const before = JSON.parse((await measured(project, ['--json'])).out) as CostMeasurement;
+    assert.deepEqual(before.evidenceDrift, { inputs: 0, other: 0 });
+
+    const manifest = path.join(project.root, '.maestro', runState([]).dir!, 'manifest.md');
+    await writeFile(manifest, `${SOURCE_MANIFEST}\nedited a month later\n`);
+    const after = await measured(project, ['--json']);
+    assert.equal(after.code, 0);
+    const m = JSON.parse(after.out) as CostMeasurement;
+    assert.deepEqual(m.evidenceDrift, { inputs: 0, other: 1 });
+    assert.deepEqual({ ...m, evidenceDrift: null }, { ...before, evidenceDrift: null }, 'drift changed a figure');
+    assert.match((await measured(project)).out, /recorded evidence\s+0 input file\(s\) changed or gone since, 1 other finding\(s\)/);
+  });
+});
+
 // --- the plan's volume estimate beside what git says changed -----------------
 
 const changedBy = (lines: Record<string, number>): GitFacts => ({
@@ -430,7 +471,7 @@ test('a таск carrying an estimate prints it beside its changed lines, and th
     [['executor', 840, 900], ['repair', 840, 900]]);
   assert.ok(m.estimate !== 'not recorded');
   assert.deepEqual({ ...m.estimate, ratio: m.estimate.ratio?.toFixed(3) },
-    { tasks: 1, estimated: 900, changed: 840, ratio: (840 / 900).toFixed(3), zeroEstimated: [] });
+    { tasks: 1, estimated: 900, changed: 840, ratio: (840 / 900).toFixed(3), medianRatio: 840 / 900, zeroEstimated: [], unreadable: [] });
   const text = render(m);
   assert.match(text, /840 lines, estimated 900/);
   assert.match(text, /estimate vs changed\s+900 estimated, 840 changed, ratio 0\.93 over 1 таск/);
@@ -460,8 +501,79 @@ test('a таск estimated at zero is named and left out of the ratio, so the ra
   state.tasks[0] = { ...state.tasks[0]!, estimatedLines: 0 };
   const m = measureCost(state, await executorAndRepair(), changedBy({ '01': 120 }));
   assert.ok(m.estimate !== 'not recorded');
-  assert.deepEqual(m.estimate, { tasks: 0, estimated: 0, changed: 0, ratio: null, zeroEstimated: ['01'] });
+  assert.deepEqual(m.estimate, { tasks: 0, estimated: 0, changed: 0, ratio: null, medianRatio: null, zeroEstimated: ['01'], unreadable: [] });
   const text = render(m);
-  assert.match(text, /ratio — over 0 таск/);
+  assert.match(text, /ratio — over 0 таск\(и\), median per таск —/);
   assert.match(text, /estimated at zero\s+01/);
+});
+
+/** The fixture's state with one таск per estimate, ids `01`, `02`, … */
+const estimated = (...lines: number[]): RunState => {
+  const state = runState([]);
+  const first = state.tasks[0]!;
+  state.tasks = lines.map((estimatedLines, position) => ({ ...first, id: String(position + 1).padStart(2, '0'), estimatedLines }));
+  return state;
+};
+
+test('one таск that committed bulk data moves the run ratio and leaves the median where the others are', async () => {
+  const m = measureCost(estimated(1000, 1000, 1000), await executorAndRepair(), changedBy({ '01': 1100, '02': 900, '03': 70_000 }));
+  assert.ok(m.estimate !== 'not recorded');
+  assert.deepEqual([m.estimate.ratio, m.estimate.medianRatio], [24, 1.1]);
+  assert.match(render(m), /ratio 24\.00 over 3 таск\(и\), median per таск 1\.10/);
+});
+
+test('an even number of таски takes the middle of the two in the middle', async () => {
+  const m = measureCost(estimated(100, 100), await executorAndRepair(), changedBy({ '01': 100, '02': 200 }));
+  assert.ok(m.estimate !== 'not recorded');
+  assert.equal(m.estimate.medianRatio, 1.5);
+});
+
+test('a таск with a commit git cannot read is named and left out, never counted as a small one', async () => {
+  const git: GitFacts = { runCommits: 'not recorded', changed: new Map([
+    ['01', { lines: 0, binaryFiles: 0, unreadable: ['tree-sha1:aa'] }],
+    ['02', { lines: 40, binaryFiles: 0, unreadable: ['deadbeef'] }],
+    ['03', { lines: 500, binaryFiles: 0, unreadable: [] }],
+  ]) };
+  const state = estimated(1000, 1000, 500);
+  state.tasks[0]!.commits = ['tree-sha1:aa'];
+  state.tasks[1]!.commits = ['deadbeef', 'c0ffee00'];
+  const m = measureCost(state, await executorAndRepair(), git);
+  assert.deepEqual(m.estimate, { tasks: 1, estimated: 500, changed: 500, ratio: 1, medianRatio: 1, zeroEstimated: [], unreadable: ['01', '02'] });
+  assert.deepEqual(m.executors.map(entry => [entry.changedLines, entry.unreadableCommits]), [['not recorded', 1], ['not recorded', 1]]);
+  assert.match(render(m), /commits unreadable\s+01, 02 — left out/);
+});
+
+test('a прогон whose every estimated таск is unreadable says which, and prints no ratio', async () => {
+  const state = estimated(1000);
+  state.tasks[0]!.commits = ['tree-sha1:aa'];
+  const m = measureCost(state, await executorAndRepair(), { runCommits: 'not recorded', changed: new Map([['01', { lines: 0, binaryFiles: 0, unreadable: ['tree-sha1:aa'] }]]) });
+  assert.deepEqual(m.estimate, { tasks: 0, estimated: 0, changed: 0, ratio: null, medianRatio: null, zeroEstimated: [], unreadable: ['01'] });
+});
+
+test('an executor line carries its таск\'s handoffs, and a state without them says so', async () => {
+  const state = estimated(900);
+  state.tasks[0]!.handoffs = 2;
+  const m = measureCost(state, await executorAndRepair(), changedBy({ '01': 840 }));
+  assert.deepEqual(m.executors.map(entry => entry.handoffs), [2, 2]);
+  assert.match(render(m), /peak context \d+, 2 handoff\(s\)/);
+  delete (state.tasks[0] as { handoffs?: number }).handoffs;
+  const without = measureCost(state, await executorAndRepair(), changedBy({ '01': 840 }));
+  assert.equal(without.executors[0]!.handoffs, 'not recorded');
+  assert.match(render(without), /handoffs not recorded/);
+});
+
+test('a context the host compacted says how often, inside the прогон\'s window only', async () => {
+  const m = measureCost(estimated(900), await transcriptsOf(async logDir => {
+    await writeSession(logDir, 'run', [assistantLine({ id: 'msg_o', at: at(1), usage: { input: 10, output: 10 } })]);
+    const call = (id: string, minute: number): string => assistantLine({ id, at: at(minute), sidechain: true, agentId: 'a-long', usage: { input: 10, output: 10 } });
+    await writeSubagent(logDir, 'run', 'a-long', [
+      call('msg_1', 2), compactionLine(at(3), 'a-long'), call('msg_2', 4), compactionLine(at(5), 'a-long'), call('msg_3', 6), compactionLine(at(40), 'a-long'),
+    ], 'maestro:executor 01');
+    await writeSubagent(logDir, 'run', 'a-short', [assistantLine({ id: 'msg_s', at: at(7), sidechain: true, agentId: 'a-short', usage: { input: 10, output: 10 } })], 'maestro:executor 01');
+  }), changedBy({ '01': 840 }));
+  assert.deepEqual(m.executors.map(entry => [entry.agentId, entry.compactions]), [['a-long', 2], ['a-short', 0]]);
+  const text = render(m);
+  assert.match(text, /peak context 10, compacted 2 time\(s\)/);
+  assert.match(text, /peak context 10, 0 handoff|peak context 10, handoffs/, 'an executor never compacted does not say so');
+  assert.doesNotMatch(text, new RegExp(SENTINEL));
 });

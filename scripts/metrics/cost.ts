@@ -9,7 +9,8 @@
 //   the context it ran in (`transcripts.ts`);
 // - **state** — the run window, the closed waits, the таски, their commits and
 //   the plan's volume estimate for each, and whether a review blocked
-//   (`readState`);
+//   (`readRecordedState`: a project that moved on after its прогон is still
+//   measured, and the output says how far its evidence has drifted);
 // - **git** — the lines each таск's commits changed (`changed-lines.ts`).
 //
 // A subagent context is attributed by the `maestro:<brief> [NN]` label its
@@ -32,10 +33,11 @@ import { pathToFileURL } from 'node:url';
 import { createLogger } from '../shared/log.ts';
 import type { RunState } from '../state/contract.ts';
 import { runDirName } from '../state/paths.ts';
-import { readState } from '../state/read.ts';
+import { readRecordedState } from '../state/read.ts';
 import { changedLines, runCommits, type ChangedLines } from './changed-lines.ts';
+import { describeDrift, evidenceDrift, type EvidenceDrift } from './evidence-drift.ts';
 import { formatSpan, span } from './measure.ts';
-import { ROLES, parseDispatchLabel, roleOf, type Role, type UnattributedReason } from './roles.ts';
+import { ROLES, parseDispatchLabel, roleOf, taskOf, type Role, type TaskIndex, type UnattributedReason } from './roles.ts';
 import {
   SUPPORTED_HOSTS, MAPPED_HOST_VERSION, TranscriptsUnavailableError, defaultLogDir, readTranscripts, unitsOf,
   type Call, type Context, type Transcripts,
@@ -88,11 +90,15 @@ export interface ExecutorCost {
   calls: number;
   units: number;
   peakContext: number;
+  /** Times the host compacted this context inside the window; above zero, the peak is the host's threshold and not the таск's size. */
+  compactions: number;
   coldRewrites: ColdRewrite[];
-  /** The таск's changed lines over every commit it recorded. */
+  /** The таск's changed lines over every commit it recorded; `not recorded` when git cannot read one of them. */
   changedLines: number | NotRecorded;
   /** The plan's estimate for the таск (`tasks[].estimatedLines`); `not recorded` when it carries none. */
   estimatedLines: number | NotRecorded;
+  /** How often the таск passed to a fresh executor because the first ran out of context (`tasks[].handoffs`). */
+  handoffs: number | NotRecorded;
   unreadableCommits: number;
 }
 
@@ -111,7 +117,14 @@ export interface ProducerCost {
  * counted once however many executor and repair contexts it had. Only таски
  * carrying both numbers enter it. A таск estimated at zero lines is named and
  * left out of the ratio: zero is a legal estimate for a verification-only таск,
- * and dividing by it would turn one таск into an infinite ratio for the run.
+ * and dividing by it would turn one таск into an infinite ratio for the run. A
+ * таск with a commit git cannot read is left out the same way, because a partial
+ * sum understates it as surely as a zero.
+ *
+ * The run ratio is a ratio of sums, so one таск that committed bulk data can
+ * carry it: three such таски took a recorded прогон from about 1.1 to 2.6. The
+ * median per таск stands beside it for that reason. Sorting files into data and
+ * code was rejected: the measurement would then rest on a guess about each file.
  */
 export interface EstimateFigure {
   tasks: number;
@@ -119,7 +132,11 @@ export interface EstimateFigure {
   changed: number;
   /** `changed / estimated`, or null when every compared таск was estimated at zero. */
   ratio: number | null;
+  /** The middle таск's own ratio, or null when none was compared. */
+  medianRatio: number | null;
   zeroEstimated: string[];
+  /** Таски with an estimate and a commit git could not read. */
+  unreadable: string[];
 }
 
 export interface ReviewCost {
@@ -165,7 +182,11 @@ export interface CostMeasurement {
     callsFromAnotherSession: number;
     orchestratorSessions: { counted: number; scope: OrchestratorScope };
     callsWithoutWriteSplit: number;
+    /** Contexts whose label named a role in words of its own, read through `LABEL_ALIASES`. */
+    contextsReadByAlias: number;
   };
+  /** How far the files the прогон's checks cite have moved since; no figure here depends on it. */
+  evidenceDrift: EvidenceDrift;
   totalUnits: number;
   roles: RoleCost[];
   models: Array<{ model: string; calls: number; units: number }>;
@@ -232,13 +253,27 @@ interface Attributed {
   reason?: UnattributedReason;
   roleKey?: string;
   taskId?: string;
+  /** The label itself says this executor repairs. */
+  saysRepair?: boolean;
+}
+
+/** The таски and defects a dispatch label's id is checked against. */
+function taskIndex(state: RunState): TaskIndex {
+  const verification = state.verification;
+  const defects = verification !== undefined && verification.version === 3 ? verification.defects : [];
+  return {
+    tasks: new Set(state.tasks.map(task => task.id)),
+    defects: new Map(defects.map(defect => [defect.id, defect.parentTaskId])),
+  };
 }
 
 /**
  * The measurement, from inputs already read. Pure: the same state, transcripts
  * and git facts give the same figures, which is what lets the tests pin them.
  */
-export function measureCost(state: RunState, transcripts: Transcripts, git: GitFacts, host: string = SUPPORTED_HOSTS[0]): CostMeasurement {
+export function measureCost(
+  state: RunState, transcripts: Transcripts, git: GitFacts, host: string = SUPPORTED_HOSTS[0], drift: EvidenceDrift = NOT_RECORDED,
+): CostMeasurement {
   const toSource = state.finishedAt !== undefined ? 'finishedAt' : state.updatedAt !== undefined ? 'updatedAt' : NOT_RECORDED;
   const to = state.finishedAt ?? state.updatedAt;
   const window: Window = { from: Date.parse(state.startedAt), to: to === undefined ? Number.POSITIVE_INFINITY : Date.parse(to) };
@@ -246,7 +281,8 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
   const totalMs = span(state.startedAt, to);
   log.debug('cost', 'run window resolved', { from: state.startedAt, to: to ?? null, toSource, waits: state.waits?.length ?? 0, idleMs });
 
-  const taskIds = new Set(state.tasks.map(task => task.id));
+  const index = taskIndex(state);
+  let contextsReadByAlias = 0;
   let callsOutsideWindow = 0;
   let contextsOutsideWindow = 0;
   let callsFromAnotherSkill = 0;
@@ -292,9 +328,10 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
       attributed.push({ context, calls: inside, role: 'unattributed', reason: label.unattributed });
       continue;
     }
-    const taskId = label.taskId !== null && taskIds.has(label.taskId) ? label.taskId : undefined;
-    attributed.push({ context, calls: inside, role: roleOf(label.roleKey, 0), roleKey: label.roleKey,
-      ...taskId === undefined ? {} : { taskId } });
+    if (label.alias !== undefined) contextsReadByAlias += 1;
+    const taskId = taskOf(label, index);
+    attributed.push({ context, calls: inside, role: roleOf(label.roleKey, 0, label.repair), roleKey: label.roleKey, saysRepair: label.repair,
+      ...taskId === null ? {} : { taskId } });
   }
 
   // A таск's later executor contexts are its repairs, in the order they first called.
@@ -305,7 +342,7 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
   }
   for (const entries of executorsByTask.values()) {
     entries.sort((a, b) => Date.parse(a.calls[0]!.at) - Date.parse(b.calls[0]!.at));
-    entries.forEach((entry, ordinal) => { entry.role = roleOf('executor', ordinal); });
+    entries.forEach((entry, ordinal) => { entry.role = roleOf('executor', ordinal, entry.saysRepair); });
   }
 
   for (const entry of attributed) {
@@ -350,9 +387,14 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
         calls: entry.calls.length,
         units: unitsSum(entry.calls),
         peakContext: Math.max(...entry.calls.map(call => call.contextTokens)),
+        compactions: entry.context.compactedAt.filter(when => {
+          const moment = Date.parse(when);
+          return moment >= window.from && moment <= window.to;
+        }).length,
         coldRewrites: coldRewrites(entry.calls),
-        changedLines: changed === undefined ? NOT_RECORDED : changed.lines,
+        changedLines: changedOf(changed),
         estimatedLines: estimateOf(state, entry.taskId),
+        handoffs: state.tasks.find(task => task.id === entry.taskId)?.handoffs ?? NOT_RECORDED,
         unreadableCommits: changed?.unreadable.length ?? 0,
       };
     });
@@ -425,7 +467,9 @@ export function measureCost(state: RunState, transcripts: Transcripts, git: GitF
       callsFromAnotherSession,
       orchestratorSessions: { counted: orchestratorSessions, scope },
       callsWithoutWriteSplit: allCalls.filter(call => !call.usage.writeSplit).length,
+      contextsReadByAlias,
     },
+    evidenceDrift: drift,
     totalUnits,
     roles,
     models: [...byModel].map(([model, figures]) => ({ model, ...figures })).sort((a, b) => a.model.localeCompare(b.model)),
@@ -457,9 +501,21 @@ function estimateOf(state: RunState, taskId: string | undefined): number | NotRe
   return task?.estimatedLines ?? NOT_RECORDED;
 }
 
+/** What a таск changed, or `not recorded` when git cannot say it in full. */
+const changedOf = (changed: ChangedLines | undefined): number | NotRecorded =>
+  changed === undefined || changed.unreadable.length > 0 ? NOT_RECORDED : changed.lines;
+
+function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
 /** Sum the estimate and the changed lines over таски carrying both, once per таск. */
 function estimateFigure(state: RunState, git: GitFacts): EstimateFigure | NotRecorded {
-  const figure: EstimateFigure = { tasks: 0, estimated: 0, changed: 0, ratio: null, zeroEstimated: [] };
+  const figure: EstimateFigure = { tasks: 0, estimated: 0, changed: 0, ratio: null, medianRatio: null, zeroEstimated: [], unreadable: [] };
+  const ratios: number[] = [];
   for (const task of state.tasks) {
     const changed = git.changed.get(task.id);
     log.debug('cost', 'estimate', { taskId: task.id, estimatedLines: task.estimatedLines ?? null, changedLines: changed?.lines ?? null });
@@ -468,12 +524,20 @@ function estimateFigure(state: RunState, git: GitFacts): EstimateFigure | NotRec
       figure.zeroEstimated.push(task.id);
       continue;
     }
+    const lines = changedOf(changed);
+    if (lines === NOT_RECORDED) {
+      figure.unreadable.push(task.id);
+      log.warn('cost', 'таск left out of the estimate: a commit could not be read', { taskId: task.id, unreadable: changed.unreadable.length });
+      continue;
+    }
     figure.tasks += 1;
     figure.estimated += task.estimatedLines;
-    figure.changed += changed.lines;
+    figure.changed += lines;
+    ratios.push(lines / task.estimatedLines);
   }
-  if (figure.tasks === 0 && figure.zeroEstimated.length === 0) return NOT_RECORDED;
+  if (figure.tasks === 0 && figure.zeroEstimated.length === 0 && figure.unreadable.length === 0) return NOT_RECORDED;
   figure.ratio = figure.estimated > 0 ? figure.changed / figure.estimated : null;
+  figure.medianRatio = median(ratios);
   return figure;
 }
 
@@ -496,6 +560,8 @@ export function render(m: CostMeasurement): string {
   row('  idle', m.window.idleMs === NOT_RECORDED ? 'not recorded — no closed waits before contract 9' : formatSpan(m.window.idleMs));
   row('  active', formatSpan(m.window.activeMs));
 
+  row('  recorded evidence', describeDrift(m.evidenceDrift));
+
   lines.push('', '  sources (transcripts)');
   row('  log dir', m.sources.logDir);
   row('  host versions', `${m.hostVersions.length === 0 ? '—' : m.hostVersions.join(', ')} (mapped against ${m.mappedHostVersion})`);
@@ -509,6 +575,7 @@ export function render(m: CostMeasurement): string {
   row('  another session', `${m.sources.callsFromAnotherSession} calls, recording no skill in a session that never records maestro`);
   row('  orchestrator sessions', `${m.sources.orchestratorSessions.counted} (${m.sources.orchestratorSessions.scope === 'every main session'
     ? 'every main session — no session records the maestro skill' : 'sessions recording maestro'})`);
+  if (m.sources.contextsReadByAlias > 0) row('  labels read by alias', `${m.sources.contextsReadByAlias} context(s) whose label names no shipped brief`);
   if (m.sources.callsWithoutWriteSplit > 0) row('  writes without 5m/1h', `${m.sources.callsWithoutWriteSplit} calls, counted as 5-minute`);
 
   lines.push('');
@@ -537,9 +604,11 @@ export function render(m: CostMeasurement): string {
   for (const entry of m.executors) {
     const changed = entry.changedLines === NOT_RECORDED ? 'not recorded' : `${entry.changedLines} lines`;
     const estimated = entry.estimatedLines === NOT_RECORDED ? 'estimated: not recorded' : `estimated ${entry.estimatedLines}`;
+    const compacted = entry.compactions > 0 ? `compacted ${entry.compactions} time(s), ` : '';
+    const handoffs = entry.handoffs === NOT_RECORDED ? 'handoffs not recorded' : `${entry.handoffs} handoff(s)`;
     const unreadable = entry.unreadableCommits > 0 ? `, ${entry.unreadableCommits} commit(s) unreadable` : '';
     const gaps = entry.coldRewrites.map(rewrite => formatSpan(rewrite.gapMs)).join(', ');
-    lines.push(`    ${entry.taskId.padEnd(10)}${entry.role.padEnd(10)}${entry.calls} calls, peak context ${entry.peakContext}, `
+    lines.push(`    ${entry.taskId.padEnd(10)}${entry.role.padEnd(10)}${entry.calls} calls, peak context ${entry.peakContext}, ${compacted}${handoffs}, `
       + `${entry.coldRewrites.length} cold rewrite(s)${gaps === '' ? '' : ` after ${gaps}`}, ${integer(entry.units)} units, ${changed}, ${estimated}${unreadable}`);
   }
 
@@ -548,8 +617,10 @@ export function render(m: CostMeasurement): string {
     row('  estimate vs changed', '— (no таск carries an estimate)');
   } else {
     const ratio = m.estimate.ratio === null ? 'ratio —' : `ratio ${m.estimate.ratio.toFixed(2)}`;
-    row('  estimate vs changed', `${m.estimate.estimated} estimated, ${m.estimate.changed} changed, ${ratio} over ${m.estimate.tasks} таск(и)`);
+    row('  estimate vs changed', `${m.estimate.estimated} estimated, ${m.estimate.changed} changed, ${ratio} over ${m.estimate.tasks} таск(и), `
+      + `median per таск ${m.estimate.medianRatio === null ? '—' : m.estimate.medianRatio.toFixed(2)}`);
     if (m.estimate.zeroEstimated.length > 0) row('  estimated at zero', m.estimate.zeroEstimated.join(', '));
+    if (m.estimate.unreadable.length > 0) row('  commits unreadable', `${m.estimate.unreadable.join(', ')} — left out`);
   }
 
   lines.push('', '  reviews (transcripts; blocked from state)');
@@ -643,8 +714,11 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 
   const target = args.run ?? path.join(args.projectDir, '.maestro');
   let state: RunState;
+  let drift: EvidenceDrift;
   try {
-    state = await readState(target);
+    const recorded = await readRecordedState(target);
+    state = recorded.state;
+    drift = evidenceDrift(recorded);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     log.error('cost', 'state could not be read', { target, reason });
@@ -664,7 +738,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return 2;
   }
 
-  const measurement = measureCost(state, transcripts, await readGitFacts(args.projectDir, state), args.host);
+  const measurement = measureCost(state, transcripts, await readGitFacts(args.projectDir, state), args.host, drift);
   const output = args.json ? `${JSON.stringify(measurement, null, 2)}\n` : render(measurement);
   if (args.out === undefined) {
     process.stdout.write(output);

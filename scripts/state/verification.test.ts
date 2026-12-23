@@ -15,7 +15,7 @@ import { deriveVerification, effectiveExecution, validateVerificationTransition 
 import { validateState, InvalidStateError } from './validate.ts';
 import { importEvidence, validateEvidence } from './evidence.ts';
 import { formatAcceptanceTable, prepareLegacyResume, projectAcceptanceReport, projectState } from './projection.ts';
-import { readState } from './read.ts';
+import { readRecordedState, readState } from './read.ts';
 import { writeState } from './write.ts';
 
 const copy = () => structuredClone(verifiedState());
@@ -582,4 +582,61 @@ test('a published contract-7 run cannot be republished as contract 8, so it keep
   assert.equal(next.contractVersion, 8);
   assert.ok(validateStateTransition(prior, next).some(item => item.field === 'contractVersion'
     && /keeps its contract from 7 on/.test(item.message)));
+});
+
+/** A published state whose one check declares `shared.css`, in a project a test may then change. */
+async function withDeclaredInput(body: (project: string, stateDir: string) => Promise<void>): Promise<void> {
+  const project = await mkdtemp(path.join(tmpdir(), 'maestro-recorded-'));
+  try {
+    const state = copy();
+    const stateDir = path.join(project, '.maestro');
+    for (const [relative, content] of Object.entries(CAPTURES)) {
+      const file = path.join(stateDir, state.slug, relative);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, content);
+    }
+    await writeFile(path.join(project, 'shared.css'), 'menu visible on hover');
+    const declared = { inputHashes: { 'shared.css': sha256('menu visible on hover') }, relevantPaths: ['shared.css'] };
+    Object.assign(state.verification!.checks[0]!.currentFingerprint, declared);
+    Object.assign(state.verification!.executions[0]!.fingerprint, declared);
+    await writeState(stateDir, state);
+    await body(project, stateDir);
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+}
+
+test('a recorded state whose inputs are unchanged reads the same through both readers', async () => {
+  await withDeclaredInput(async (_project, stateDir) => {
+    const recorded = await readRecordedState(stateDir);
+    assert.deepEqual(recorded.evidenceViolations, []);
+    assert.deepEqual(recorded.state, await readState(stateDir));
+  });
+});
+
+test('a finished прогон whose files changed or went away is still readable as a record, and never by a gate', async () => {
+  for (const alter of [
+    (project: string) => writeFile(path.join(project, 'shared.css'), 'menu rewritten a month later'),
+    (project: string) => rm(path.join(project, 'shared.css')),
+  ]) {
+    await withDeclaredInput(async (project, stateDir) => {
+      await alter(project);
+      const recorded = await readRecordedState(stateDir);
+      assert.equal(recorded.state.runId, copy().runId);
+      assert.ok(recorded.evidenceViolations.length > 0);
+      assert.ok(recorded.evidenceViolations.every(item => item.field.includes('shared.css')));
+      await assert.rejects(() => readState(stateDir), InvalidStateError);
+    });
+  }
+});
+
+test('a record that breaks a structural rule is refused by both readers', async () => {
+  await withDeclaredInput(async (_project, stateDir) => {
+    const file = path.join(stateDir, 'state.js');
+    await writeFile(file, (await readFile(file, 'utf8')).replace('"mode": "', '"mode": "not-a-'));
+    await assert.rejects(() => readRecordedState(stateDir), InvalidStateError);
+    await assert.rejects(() => readState(stateDir), InvalidStateError);
+    await writeFile(file, 'globalThis.MAESTRO_STATE = {');
+    await assert.rejects(() => readRecordedState(stateDir), /could not be read/);
+  });
 });

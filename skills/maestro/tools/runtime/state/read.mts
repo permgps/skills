@@ -13,7 +13,7 @@ import { createLogger } from '../shared/log.mts';
 import type { RunState } from './contract.mts';
 import { validateEvidence } from './evidence.mts';
 import { STATE_FILE, runDirName } from './paths.mts';
-import { InvalidStateError, validateState } from './validate.mts';
+import { InvalidStateError, validateState, type StateViolation } from './validate.mts';
 
 const log = createLogger('state');
 
@@ -46,12 +46,23 @@ export function parseStateSource(source: string): unknown {
   }
 }
 
+/** A state read as a record, with what its evidence check found beside it. */
+export interface RecordedState {
+  state: RunState;
+  /** Empty when the evidence still holds, or when the state records none to check. */
+  evidenceViolations: StateViolation[];
+}
+
 /**
- * Read and validate `<dir>/state.js`, or the file itself if a file is given.
- * An invalid state throws rather than being handed on: every caller of this is
- * a gate, and a gate that ran against a malformed state proves nothing.
+ * Read `<dir>/state.js`, or the file itself if a file is given, as the record
+ * of a прогон rather than as proof about the project now. A malformed state
+ * still throws. Evidence that no longer matches the files does not: a project
+ * moves on after its прогон, and a measurement of what that прогон did is as
+ * true afterwards. The findings are returned so the caller has to say so.
+ *
+ * Never for a gate: a gate reads through `readState`, which refuses them.
  */
-export async function readState(target: string): Promise<RunState> {
+export async function readRecordedState(target: string): Promise<RecordedState> {
   const file = target.endsWith('.js') ? target : path.join(target, STATE_FILE);
   log.debug('read', 'reading state', { file });
 
@@ -59,15 +70,28 @@ export async function readState(target: string): Promise<RunState> {
   const parsed = parseStateSource(source);
 
   const violations = validateState(parsed, { historical: true });
-  if (violations.length === 0 && (parsed as RunState).contractVersion >= 4) {
-    const state = parsed as RunState;
+  if (violations.length > 0) throw new InvalidStateError(violations);
+
+  const state = parsed as RunState;
+  const evidenceViolations: StateViolation[] = [];
+  if (state.contractVersion >= 4) {
     const containing = path.resolve(path.dirname(file));
     // Kept closed snapshots sit one level below the live state, beside their captures.
     const runRoot = path.basename(containing) === runDirName(state) ? path.dirname(containing) : containing;
-    violations.push(...await validateEvidence(state, path.dirname(runRoot), runRoot));
+    evidenceViolations.push(...await validateEvidence(state, path.dirname(runRoot), runRoot));
   }
-  if (violations.length > 0) throw new InvalidStateError(violations);
 
-  log.debug('read', 'state read', { file, runId: (parsed as RunState).runId });
-  return parsed as RunState;
+  log.debug('read', 'state read', { file, runId: state.runId, evidenceViolations: evidenceViolations.length });
+  return { state, evidenceViolations };
+}
+
+/**
+ * Read and validate `<dir>/state.js`, its evidence included. An invalid state
+ * throws rather than being handed on: every caller of this is a gate, and a
+ * gate that ran against a malformed state proves nothing.
+ */
+export async function readState(target: string): Promise<RunState> {
+  const { state, evidenceViolations } = await readRecordedState(target);
+  if (evidenceViolations.length > 0) throw new InvalidStateError(evidenceViolations);
+  return state;
 }

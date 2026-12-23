@@ -309,3 +309,18 @@ test('a прогон begun before the models dial reports its tiers as not recor
     assert.match(render(m), /by model\s+not recorded — a прогон begun before the models dial\n/);
   }
 });
+
+test('a прогон whose captures are gone is still measured, and the output says so', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'maestro-measure-drift-'));
+  const write = process.stdout.write.bind(process.stdout);
+  let out = '';
+  try {
+    await writeFile(path.join(dir, STATE_FILE), serializeState(verifiedState()));
+    process.stdout.write = ((chunk: string | Uint8Array): boolean => { out += String(chunk); return true; }) as typeof process.stdout.write;
+    assert.equal(await main(dir, false), 0);
+  } finally {
+    process.stdout.write = write;
+    await rm(dir, { recursive: true, force: true });
+  }
+  assert.match(out, /recorded evidence\s+0 input file\(s\) changed or gone since, 1 other finding\(s\)/);
+});

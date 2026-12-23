@@ -75,6 +75,15 @@ export function assistantLine(line: AssistantLine): string {
 export const callLines = (line: Omit<AssistantLine, 'block'>, blocks: ReadonlyArray<AssistantLine['block']> = ['thinking', 'text', 'tool_use']): string[] =>
   blocks.map(block => assistantLine({ ...line, ...block === undefined ? {} : { block } }));
 
+/** The host's record that it compacted a context: before it the context was `preTokens`, after it `postTokens`. */
+export function compactionLine(at: string, agentId?: string): string {
+  return JSON.stringify({
+    ...agentId === undefined ? { isSidechain: false } : { isSidechain: true, agentId },
+    type: 'system', subtype: 'compact_boundary', content: `${SENTINEL} compacted`, timestamp: at, version: MAPPED_HOST_VERSION,
+    compactMetadata: { trigger: 'auto', preTokens: 369_000, postTokens: 34_000 },
+  });
+}
+
 export function userLine(at: string): string {
   return JSON.stringify({ type: 'user', timestamp: at, version: MAPPED_HOST_VERSION, message: { role: 'user', content: `${SENTINEL} prompt` } });
 }
