@@ -92,7 +92,7 @@ export interface AttributedLabel {
   alias?: string;
   /** The label says in words that this dispatch repairs. */
   repair: boolean;
-  /** The plain words between the key and the first id. */
+  /** The plain words between the role's name and the first id; an alias of two words is all name. */
   words: string[];
   /** The first id and those listed right after it; candidates, for `taskOf` to check. */
   ids: string[];
@@ -169,8 +169,11 @@ export function parseDispatchLabel(description: string | undefined): DispatchLab
     log.debug('roles', 'dispatch label names no known brief', { roleKey: written, reason: 'unknown role key' });
     return { unattributed: 'unknown role key', roleKey: written };
   }
-  const label = { roleKey: LABEL_ALIASES[alias]!, alias, repair: written === 'repair' || words.includes('repair'), words, ids };
-  log.debug('roles', 'dispatch label read through an alias', { ...label });
+  // The second word of `repair executor` names the role. Left among the words, it
+  // would stand before a bare id as `wave` does in `wave 02`, and the таск be lost.
+  const after = alias === written ? words : words.slice(1);
+  const label = { roleKey: LABEL_ALIASES[alias]!, alias, repair: written === 'repair' || words.includes('repair'), words: after, ids };
+  log.debug('roles', '[FIX] dispatch label read through an alias', { written, ...label });
   return label;
 }
 

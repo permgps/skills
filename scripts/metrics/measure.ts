@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Measures a finished прогон.
 //
-// Input is `state.js` and nothing else — the dashboard's rule, applied here for
-// the dashboard's reason. A measurement that reached into `manifest.md` or a
-// task file would become a second source of truth about a прогон, and the second
-// one is silently wrong.
+// Every figure comes from `state.js` and nothing else — the dashboard's rule,
+// applied here for the dashboard's reason. A measurement that reached into
+// `manifest.md` or a task file would become a second source of truth about a
+// прогон, and the second one is silently wrong. The one line that looks past the
+// state says how many files the прогон's checks cite have changed since
+// (`evidence-drift.ts`), and no figure depends on it.
 //
 // What the state does not record is reported as not recorded. Nothing here is
 // inferred from a neighbouring field: a stage with no `startedAt` has no

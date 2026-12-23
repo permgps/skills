@@ -1219,7 +1219,7 @@ development dependencies are `typescript` and `@types/node`.
 | `npm run view` | the viewer boundary: the run opens only its dashboard |
 | `npm run test` | every `*.test.ts`, including the copied-runtime integration tests and the README reference check |
 | `npm run link` / `npm run unlink` | link the checkout into the local agent directories |
-| `npm run metrics` | measure a finished run: `npm run metrics -- [<dir>] [--json]`, default `.maestro`; reads only `state.js`; counts таски, restarts and repairs per model tier; exit `0` measured, `2` unreadable |
+| `npm run metrics` | measure a finished run: `npm run metrics -- [<dir>] [--json]`, default `.maestro`; every figure comes from `state.js`, and one line says how many files the checks cite have changed since; counts таски, restarts and repairs per model tier; exit `0` measured, `2` unreadable |
 | `npm run metrics:cost` | measure what a run cost from the host's own log: `npm run metrics:cost -- <project> [--run <state>] [--log-dir <dir>] [--json] [--out <file>]`; reads Claude Code transcripts, `state.js` and git; prints each role's share, orchestrator calls per landed таск, each spec or plan writer's calls and peak context, executor peak context and changed lines beside the plan's estimate, and whether each review blocked; units are price ratios, not money; exit `0` measured, `2` unreadable or unsupported host |
 | `npm run parity:browser` | the real-Chrome pointer suite; exit `2` when no browser is available |
 | `npm run parity:workflow` | an isolated Codex CLI evaluation |

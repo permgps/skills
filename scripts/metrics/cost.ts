@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // What a прогон cost, measured from the host's own log.
 //
-// `measure.ts` reads `state.js` and nothing else, and keeps that rule: this is
-// its sibling, not an extension of it. It reads three sources and every number
-// it prints names one of them:
+// `measure.ts` takes every figure from `state.js` and nothing else, and keeps
+// that rule: this is its sibling, not an extension of it. It reads three sources
+// and every number it prints names one of them:
 //
 // - **transcripts** — the host's record of each model call: usage, time, and
 //   the context it ran in (`transcripts.ts`);

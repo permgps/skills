@@ -433,6 +433,22 @@ test('contexts labelled the way recorded прогоны labelled them reach thei
   assert.match(render(m), /labels read by alias\s+1 context\(s\)/);
 });
 
+test('a repair labelled by a two-word alias and a bare id is reported as that таск\'s repair, with the lines git says it changed', async () => {
+  await withProject(async project => {
+    await writeSubagent(project.logDir, 'run', 'a-fix',
+      [assistantLine({ id: 'msg_x1', at: at(16), sidechain: true, agentId: 'a-fix', skill: 'maestro', usage: { input: 5, output: 30 } })], 'maestro:repair executor 01');
+
+    const { code, out } = await measured(project, ['--json']);
+    assert.equal(code, 0);
+    const m = JSON.parse(out) as CostMeasurement;
+    const fix = m.executors.find(entry => entry.agentId === 'a-fix');
+    assert.deepEqual([fix?.role, fix?.taskId, fix?.changedLines], ['repair', '01', 6]);
+    assert.equal(m.sources.contextsReadByAlias, 1);
+    assert.equal(role(m, 'repair').contexts, 2, 'the second executor of the таск and this one');
+    assert.match((await measured(project)).out, /^ {4}01 +repair +1 calls, peak context 5, .*, 6 lines/m);
+  });
+});
+
 test('a прогон whose evidence changed after it finished is measured, and the output says so', async () => {
   await withProject(async project => {
     const before = JSON.parse((await measured(project, ['--json'])).out) as CostMeasurement;

@@ -127,6 +127,15 @@ test('the role keys recorded прогоны invented are read through a listed a
   assert.deepEqual(parseDispatchLabel('maestro:strategy 05'), { unattributed: 'unknown role key', roleKey: 'strategy' });
 });
 
+test('a bare id after a two-word alias is a таск, because the second word belongs to the role and counts nothing', () => {
+  for (const label of ['maestro:repair executor 05', 'maestro:repair diagnostician 05', 'maestro:strategy review 05', 'maestro:repair executor task 05']) {
+    assert.equal(served(label), '05', label);
+  }
+  for (const label of ['maestro:repair executor wave 02', 'maestro:repair executor retry 02', 'maestro:strategy review round 03']) {
+    assert.equal(served(label), null, label);
+  }
+});
+
 test('every alias leads to a role, and none shadows a shipped brief', () => {
   for (const [alias, key] of Object.entries(LABEL_ALIASES)) {
     assert.ok(Object.hasOwn(ROLE_OF_KEY, key), alias);

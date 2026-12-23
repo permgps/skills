@@ -800,13 +800,14 @@ the 0.3–0.6 of the readings above.
 
 First-build executors, by what their таск changed. Units and defects are per
 changed line of the таск; a defect counts when its root finding is a reviewer's.
-A's three bulk-data таски are left out.
+A's three bulk-data таски are left out, and so are its five estimated at zero,
+which changed no lines and have no figure per line.
 
 | Changed lines | Прогон | Таски | Build units per line | Defects per 1,000 lines | Compacted | Median peak context |
 |---|---|---|---|---|---|---|
 | under 1,000 | A | 9 | 2,639 | 0.62 | 1 | 359K |
 | 1,000–2,000 | A | 13 | 2,129 | 0.64 | 13 | 366K |
-| 2,000–3,000 | A | 12 | 1,387 | 0.48 | 10 | 366K |
+| 2,000–3,000 | A | 12 | 1,387 | 0.48 | 10 | 365K |
 | 3,000–5,000 | A | 5 | 1,616 | 0.56 | 5 | 366K |
 | 1,000–2,000 | B | 1 | 1,923 | 0.70 | 0 | 258K |
 | 2,000–3,000 | B | 3 | 705 | 0.14 | 0 | 301K |
