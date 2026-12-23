@@ -412,10 +412,9 @@ nothing is pushed. The question is about the shape of the прогон, which is
 `full` hands to Maestro.
 
 **On Claude Code a successful initialisation stops the прогон, in every mode
-including `full`.** That host settles whether worktrees are available when its
+including `full`.** That host settles whether it is inside a repository when its
 session starts, and a later `git init` does not reopen the question
-([`hosts.md`](hosts.md), Claude Code). Continuing would give commits and still
-run every wave one таск wide. So the step prints the user's arguments verbatim
+([`hosts.md`](hosts.md), Claude Code). So the step prints the user's arguments verbatim
 as one block, `/maestro <arguments>`, tells them to start a new session in this
 directory and paste it, and writes nothing under `.maestro/`. On every other
 host the прогон continues, and preflight's worktree probe still decides whether

@@ -67,6 +67,10 @@ Set that same workspace on every shell invocation; a child may inherit the host'
 default directory instead of the parent's last shell directory. Resolve owned
 file and capture paths under this root. If the root is missing or different,
 stop and report the boundary defect; do not fall back to another project.
+The handoff names the commit that workspace starts from too. Before your first
+write compare it with `git -C <workspace> rev-parse HEAD`. If they differ, write
+nothing, build nothing, and return at once with both commits: the workspace
+lacks work your таск builds on, and only the orchestrator can raise it again.
 Do not switch branches, create
 worktrees, or commit — whether you were given an isolated tree or the project
 itself is a decision already made, and version control belongs to the

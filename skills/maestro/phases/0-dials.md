@@ -50,8 +50,8 @@ Do not add build folders to it: an excluded path makes a later landing's
 and continue without version control, saying so in one line.
 
 **On Claude Code, a successful `git init` ends this прогон here, in every mode.**
-That host decides whether worktrees exist when its session starts, and a later
-`git init` does not change its mind. Print the user's arguments verbatim as one
+That host decides whether it is inside a repository when its session starts, and
+a later `git init` does not change its mind. Print the user's arguments verbatim as one
 block, `/maestro <arguments>`, and tell them to start a new session in this
 directory and paste it. Write nothing under `.maestro/` and raise no dashboard.
 On every other host, and after a first commit alone on any host, go on. The

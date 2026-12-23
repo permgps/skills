@@ -817,6 +817,51 @@ npm run bundle
 npm run hosts
 ```
 
+## Worktree Base — 2026-12-23
+
+Build step 3 named no commit for a parallel таск's worktree. These probes ask
+where a worktree starts on Claude Code, and where a субагент may write without a
+permission question. Each repository is a throwaway one whose last commit was
+never pushed, as a прогон leaves it. Host: macOS 27.2.1 arm64, git 2.39.5 (Apple
+Git-154), Claude Code 2.1.357 run as `claude -p --model haiku --permission-mode
+acceptEdits --setting-sources project`, one session per row.
+
+| Repository | Worktree made by | Local `HEAD` | `origin/main` | The worktree's `HEAD` |
+|---|---|---|---|---|
+| bare remote, one unpushed commit | the host (`isolation: "worktree"`) | `0647427` | `3d5c0a5` | `3d5c0a5`: **the unpushed commit is missing** |
+| no remote, two commits | the host | `ce32dd0` | none | `ce32dd0` |
+| bare remote, one unpushed commit | `git worktree add … HEAD` | `c47479b` | `35622a8` | `c47479b` |
+| `git init` and a first commit made inside the session | the host | `a34a172` | none | not raised: `Cannot create agent worktree: not in a git repository` |
+| the same session | `git worktree add … HEAD` | `a34a172` | none | `a34a172` |
+
+| Where the worktree is | A субагент's Write there |
+|---|---|
+| `.claude/worktrees/` inside the project | allowed, no question, also in the session that ran `git init` itself |
+| a sibling of the project | refused: `Permission to use Write has been denied` |
+
+So the defect is real in a project with a remote, and the coordinator now makes
+every tree with `git worktree add` from the local `HEAD`, under
+`.claude/worktrees/`. Without a line in `.git/info/exclude` that directory shows
+as untracked in `git status`, so the block adds one.
+
+Limits of this record. It is one session per row, on one model, and no прогон has
+run a parallel wave under the new step. In `acceptEdits` a субагент's
+`git -C <workspace> rev-parse HEAD` was refused like every other Bash call that
+no rule allows; an executor needs Bash for its checks and for the `commit:` line
+of its return, so the comparison asks for no permission a build did not already
+need. The mid-session row suggests the stop after `git init` on Claude Code may
+no longer be needed; that is a roadmap item, not a change made here.
+
+The repeatable half is `worktree-base.test.ts`. It runs the phase's raise and
+drop blocks against a remote with unpushed commits, a remote with none and no
+remote, a project below its repository's root, and a tree an interrupted wave
+left. `WORKTREE_ANCHORS` holds the wording.
+
+```sh
+node --test scripts/validate/worktree-base.test.ts
+npm run bundle
+```
+
 ## See Also
 
 - [Installation and development checks](install.md)

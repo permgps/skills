@@ -1052,7 +1052,7 @@ export const VCS_ANCHORS: readonly Anchor[] = [
   { file: 'phases/0-dials.md', literal: 'In `full`, initialise without asking',
     why: 'the user chose full to act for them; a full прогон that skips the offer runs sequentially in silence' },
   { file: 'phases/0-dials.md', literal: 'start a new session in this directory and paste it',
-    why: 'on Claude Code a mid-session git init gives commits and still no worktrees' },
+    why: 'on Claude Code a mid-session git init leaves the host sure it is outside a repository' },
   { file: 'phases/0-preflight.md', literal: 'no version control — every wave is one таск wide and nothing is committed',
     why: 'a declined offer is otherwise said nowhere the user is made to read' },
   { file: 'phases/0-preflight.md', literal: '<!-- maestro:vcs:write-probe -->',
@@ -1067,6 +1067,41 @@ export const VCS_ANCHORS: readonly Anchor[] = [
     why: 'the environment rule is what keeps a refused commit from spending a repair attempt' },
   { file: 'phases/9-memory.md', literal: 'A closing commit git refuses',
     why: 'the last commit meets the same refusal, and the closure must not be retried with wider permissions' },
+];
+
+/**
+ * The literal text that starts an isolated таск from the commit it was handed.
+ *
+ * An outside reading (2026-12-23) found that build step 3 named no commit, and
+ * a probe confirmed the cost: Claude Code raises its own worktree from the
+ * remote's default branch, so a later wave of a прогон that never pushes started
+ * without the earlier ones. The coordinator makes every tree itself, and
+ * `worktree-base.test.ts` executes the raise and drop blocks under their
+ * markers. The executor's own comparison is prose: these anchors hold that it is
+ * asked for, and nothing here can show that one was made. Matched literally for
+ * the reason `MEMORY_ANCHORS` is.
+ */
+export const WORKTREE_ANCHORS: readonly Anchor[] = [
+  { file: 'phases/5-build.md', literal: '<!-- maestro:worktree:raise -->',
+    why: 'the raise block is found by this marker, and the test runs exactly that block' },
+  { file: 'phases/5-build.md', literal: `git worktree add -q -b 'maestro-<slug>-<NN>' '.claude/worktrees/maestro-<slug>-<NN>' "$base"`,
+    why: 'a worktree with no commit named starts wherever the host or git chooses, without the waves already landed' },
+  { file: 'phases/5-build.md', literal: 'Never ask the host for one',
+    why: "a host's own isolation starts from the remote's default branch, which a прогон never pushes to" },
+  { file: 'phases/5-build.md', literal: 'the full hash of the commit the workspace starts from',
+    why: 'an executor that is not told the commit has nothing to compare its workspace with' },
+  { file: 'phases/5-build.md', literal: 'That relaunch is not a retry',
+    why: 'a tree raised from the wrong commit is not a defect of the таск and must not spend its retries' },
+  { file: 'phases/5-build.md', literal: '<!-- maestro:worktree:drop -->',
+    why: 'the прогон raises the trees, so nothing else removes them after a landing' },
+  { file: 'phases/0-preflight.md', literal: 'read that it starts at the local `HEAD`',
+    why: 'a tree that comes up at another commit passes a probe that only asks whether one came up' },
+  { file: 'prompts/executor.md', literal: 'compare it with `git -C <workspace> rev-parse HEAD`',
+    why: 'the return check sees a wrong base only after the executor has spent its whole context' },
+  { file: 'references/codex.md', literal: 'it starts at the current `HEAD`',
+    why: 'the recipe is what a Codex coordinator reads at dispatch, and it must raise the same tree' },
+  { file: 'references/dsh.md', literal: 'it starts at the current `HEAD`',
+    why: 'the recipe is what a dsh coordinator reads at dispatch, and it must raise the same tree' },
 ];
 
 /** Scout's warning, printed after the бриф when the project has no repository. */
@@ -1873,6 +1908,18 @@ export async function checkBundle(
   }
   if (byFile.has('steps/5-compose.md')) {
     for (const v of missingAnchors(byFile, SCOUT_VCS_ANCHORS, 'vcs')) add(v.check, v.file, v.line, v.message);
+  }
+
+  // --- an isolated таск starts from the commit it was handed -------------------
+  // Only a bundle that builds with executors raises worktrees; Scout has
+  // neither. The host recipes live under references/, which the link pass never
+  // reads, so they are read for this check alone, as the procedures are above.
+  if (byFile.has('phases/5-build.md') && byFile.has('prompts/executor.md')) {
+    const raising = new Map(byFile);
+    for (const recipe of ['references/codex.md', 'references/dsh.md']) {
+      raising.set(recipe, await readFile(path.join(bundleDir, recipe), 'utf8').catch(() => ''));
+    }
+    for (const v of missingAnchors(raising, WORKTREE_ANCHORS, 'worktree')) add(v.check, v.file, v.line, v.message);
   }
 
   // --- a стадия transition is said in the chat ---------------------------------

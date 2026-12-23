@@ -204,18 +204,20 @@ export type RunPaths = ReturnType<typeof artifactsIn>;
 /**
  * The isolation directory for one таск of a parallel wave — named by the slug,
  * not by `dir`: a name that changed when the run closed would orphan the copy a
- * dying wave left behind. It is a sibling of the
- * project, not a path inside it. **This is the one builder here that leaves the
- * run root on purpose**, so it does not go through `within`: a worktree inside
- * `.maestro/` would put the project's code inside the run's record.
+ * dying wave left behind. It lives under the project's `.claude/worktrees/`,
+ * which `phases/5-build.md` step 3 spells out for the orchestrator. It used to be
+ * a sibling of the project, and a probe on Claude Code refused a субагент's write
+ * there (`docs/parity-verification.md`, 2026-12-23). **This is the one builder
+ * here that leaves the run root on purpose**, so it does not go through `within`:
+ * a worktree inside `.maestro/` would put the project's code inside the run's record.
  *
  * The name is derived rather than stored. A path written into the run state is a
  * second source of truth, and a прогон that died mid-wave leaves it pointing at
  * a directory that may no longer exist; computing the same name again finds
  * whatever is actually there.
  */
-export function worktree(project: string, slug: string, index: number): string {
-  return path.join('..', `${toSlug(project)}-maestro-${toSlug(slug)}-${toIndex(index)}`);
+export function worktree(slug: string, index: number): string {
+  return path.join('.claude', 'worktrees', `maestro-${toSlug(slug)}-${toIndex(index)}`);
 }
 
 /** Convenience for the common case: the paths of the run a state describes. */

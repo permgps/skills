@@ -103,9 +103,9 @@ test('a handoff name that would climb out is flattened like a task name', () => 
   );
 });
 
-test('a worktree is a sibling of the project, never a path inside the run', () => {
-  const dir = worktree('my-project', 'landing-page', 3);
-  assert.equal(dir, path.join('..', 'my-project-maestro-landing-page-03'));
+test('a worktree lives in the project where a субагент may write, never inside the run', () => {
+  const dir = worktree('landing-page', 3);
+  assert.equal(dir, path.join('.claude', 'worktrees', 'maestro-landing-page-03'));
   // The one builder that leaves the run root — it must not land back inside it.
   assert.ok(!path.normalize(dir).startsWith(ROOT));
   assert.ok(!path.normalize(dir).includes(`${path.sep}${ROOT}${path.sep}`));
@@ -113,16 +113,16 @@ test('a worktree is a sibling of the project, never a path inside the run', () =
 
 test('a worktree name is derived, so two calls agree without anything stored', () => {
   assert.equal(
-    worktree('My Project', 'Landing Page', 3),
-    worktree('my-project', 'landing-page', 3),
+    worktree('Landing Page', 3),
+    worktree('landing-page', 3),
   );
-  assert.notEqual(worktree('p', 'landing-page', 3), worktree('p', 'landing-page', 4));
+  assert.notEqual(worktree('landing-page', 3), worktree('landing-page', 4));
 });
 
-test('a worktree refuses an unslugifiable project or slug', () => {
-  assert.throws(() => worktree('   ', 'landing-page', 1), PathEscapeError);
-  assert.throws(() => worktree('my-project', '../..', 1), PathEscapeError);
-  assert.throws(() => worktree('my-project', 'landing-page', -1), RangeError);
+test('a worktree refuses an unslugifiable slug and an impossible таск number', () => {
+  assert.throws(() => worktree('   ', 1), PathEscapeError);
+  assert.throws(() => worktree('../..', 1), PathEscapeError);
+  assert.throws(() => worktree('landing-page', -1), RangeError);
 });
 
 test('slugs are lowercased, collapsed and trimmed', () => {

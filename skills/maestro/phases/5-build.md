@@ -97,6 +97,41 @@ second writer to be protected from, and a build under the volume ceiling is
 one таск carrying the whole spec — putting it in its own tree charges a merge
 for nothing.
 
+**You make each worktree yourself, from the current `HEAD`, on every host.**
+Never ask the host for one, and never dispatch with its own isolation option:
+Claude Code starts such a tree from the remote's default branch, and a прогон
+commits locally without pushing, so the tree would lack every earlier wave.
+Run this from the project root for each таск of the wave, right before its
+launch, so `HEAD` already holds what its blockers landed:
+
+<!-- maestro:worktree:raise -->
+```sh
+base=$(git rev-parse HEAD) &&
+exclude=$(git rev-parse --git-path info/exclude) &&
+mkdir -p "$(dirname "$exclude")" &&
+{ grep -qxF '**/.claude/worktrees/' "$exclude" 2>/dev/null || printf '\n**/.claude/worktrees/\n' >> "$exclude"; } &&
+git worktree add -q -b 'maestro-<slug>-<NN>' '.claude/worktrees/maestro-<slug>-<NN>' "$base" &&
+head=$(git -C '.claude/worktrees/maestro-<slug>-<NN>' rev-parse HEAD) &&
+echo "base $base head $head" && test "$head" = "$base"
+```
+
+`<slug>` is the run's `slug`. The place is inside the project because an
+executor may be refused a write outside it, and the exclude line keeps the trees
+out of `git status` without touching a tracked file. In a project below its
+repository's root the owned workspace is the same folder inside the tree. Log
+INFO `build` `worktree raised` with `{ taskId, base, head }`.
+
+A refusal because the path or the branch already exists is a tree an interrupted
+wave left. Look at what it holds before anything else: work in it is a таск's
+unfinished work, handed on as step 4 says, never overwritten.
+
+**An executor that finds another commit than the one it was handed writes
+nothing and returns.** Its return is not checked and not imported. Drop the tree
+with step 5's block, raise it again and launch the таск once more. That relaunch
+is not a retry: `retries` does not move. A second mismatch means isolation does
+not hold here, and the wave is one таск wide. Log WARN `build`
+`worktree base mismatch` with `{ taskId, base, head }` each time.
+
 <!-- maestro:degrades:worktree-isolation -->
 <!-- maestro:degrades:subagent-fan-out -->
 
@@ -142,10 +177,13 @@ delegation rule in `SKILL.md` says. A retry is a repair
 and runs `strong`; that is the repair phase's to dispatch, never this one's.
 
 Name the absolute owned workspace as operational metadata, including when the
-wave has one task and no worktree. Require the executor to verify it before any
-write and set it explicitly on every shell call. Parent shell `cwd` changes do
-not establish a child's default directory. Assign a capture location under that
-workspace; never accept a result captured in another project as its evidence.
+wave has one task and no worktree, and beside it the full hash of the commit
+the workspace starts from: `HEAD` as you read it in step 3, or the project's
+own `HEAD` for a wave of one. Require the executor to verify both before any
+write and to set the workspace explicitly on every shell call. Parent shell
+`cwd` changes do not establish a child's default directory. Assign a capture
+location under that workspace; never accept a result captured in another
+project as its evidence.
 
 Set the таск to `running` in the run state at the moment you hand it over, and
 write the state then: at the transition, never on a timer.
@@ -210,7 +248,16 @@ For each таск that returns done, in this order:
     <fact>` — because step 4 hands a dependent its blockers' rows by that name.
 2. **Merge its worktree back**, if it had one. The merge keeps its own message:
    its output decides whether there is anything to commit, and a conflict is
-   reported against the plan, never committed.
+   reported against the plan, never committed. Once the таск has landed and its
+   evidence import has a receipt, drop the tree you raised. `--force` is for the
+   executor's own uncommitted files, which the landing already carries; never
+   drop a tree this прогон did not raise:
+
+   <!-- maestro:worktree:drop -->
+   ```sh
+   git worktree remove --force '.claude/worktrees/maestro-<slug>-<NN>' &&
+   git branch -q -d 'maestro-<slug>-<NN>'
+   ```
 3. **Commit and land it**, one commit per finished таск — yours, never the executor's, whose
    `commit:` only names the HEAD it worked on. A прогон survives a compaction and
    a crash by what is committed, and the review phase judges each таск against

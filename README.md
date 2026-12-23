@@ -99,9 +99,8 @@ checking that its commits are still there.
   runs a real `.mts` probe rather than reading a version string, and stops with
   the prerequisite named if the probe fails. Scout needs no runtime.
 - **A git repository, initialised before the session starts.** The final
-  отчёт is checked against what reached version control, and a host decides at
-  session start whether it can raise worktrees — a `git init` afterwards
-  narrows every wave to one таск for the rest of that session. If you forget,
+  отчёт is checked against what reached version control, and parallel таски
+  each run in a git worktree made from your latest commit. If you forget,
   Maestro checks first, before any question: it offers a repository with a
   first commit that leaves environment files, keys and dependency folders out
   (in `full` it makes one without asking), and on Claude Code it then stops
@@ -1028,7 +1027,7 @@ in [The Language It Speaks](#the-language-it-speaks). Its specification is
 
 | Host | Status | Start with |
 |---|---|---|
-| Claude Code | **supported**. Worktree isolation is unavailable when the session began outside a git repository | `/maestro`, `/scout` |
+| Claude Code | **supported**. The run makes its own worktrees from the local `HEAD`; it never uses the host's, which start from the remote's default branch | `/maestro`, `/scout` |
 | Codex CLI | **unverified** — partial runs attempted, no complete brief-to-report run established | `$maestro` |
 | Codex app | **unverified** — CLI evidence does not establish app support | `$maestro` |
 | Gemini CLI | **unverified** — the bundle installs, no прогон has run on it; the skill may start implicitly there, because Gemini documents no way to switch that off | not documented |

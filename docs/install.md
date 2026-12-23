@@ -27,10 +27,10 @@ Install both, or install one; the section below is about how to say which.
 **Run Maestro inside a git repository, and initialise it before you start the
 agent session.** It can run without one, but two things depend on it.
 The final отчёт is checked against what actually reached version control, and
-outside a repository that check has nothing to read. And a host decides whether
-it is inside a repository when its session starts: a `git init` run afterwards
-leaves it unable to raise a worktree for the rest of that session, so every wave
-of the прогон narrows to one таск. Both are avoided by running `git init` first.
+outside a repository that check has nothing to read. And parallel таски each run
+in a git worktree made from your latest commit, so without a repository every
+wave of the прогон narrows to one таск. Both are avoided by running `git init`
+first.
 
 If you did not, Maestro checks before it asks anything else. In `semi`,
 `interview` and `manual` it offers to initialise a repository with a first

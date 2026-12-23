@@ -55,7 +55,7 @@ point, the landing check and the resume commit check depend on one.
 | Capability | The attempt that settles it |
 |---|---|
 | subagent fan-out with a context you control | hand a trivial question to one subagent and read what comes back |
-| worktree isolation | ask the host for an isolated tree, before the first wave wider than one таск needs it |
+| worktree isolation | raise one with the build phase's step 3 block before the first wave wider than one таск needs it, and read that it starts at the local `HEAD`; a tree the host raises by itself is not an answer |
 | version control | the write in step 4a: `git add --dry-run --force` on the run's own `manifest.md`, which has to take the index lock |
 
 **Do not read any of the three off the host's name.** The first end-to-end

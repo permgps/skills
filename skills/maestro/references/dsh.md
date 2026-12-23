@@ -118,15 +118,15 @@ call. Say that other agents may be working and that the executor must preserve
 their edits.
 
 For a ready non-overlapping wave wider than one, create one owned branch and
-worktree per task yourself (`git worktree add -b <owned-task-branch>
-<absolute-owned-workspace> <integrated-base>`) and pass that absolute path as
-the child's `cwd`. Worktree failure narrows the wave; never put concurrent
-editors in the project directory. Check the returned commit, actual changed-file
-ownership and captures in the declared workspace before integration. Integrate
-completed task commits through git, preserving existing work. Report a merge
-conflict and route it back to the executor; do not resolve project code
-yourself. Remove only owned worktrees after their work is integrated or safely
-recorded.
+worktree per task yourself, with the raise block in the build phase's step 3:
+it starts at the current `HEAD` and prints both commits. Pass the tree's
+absolute path as the child's `cwd` and name that commit in the handoff.
+Worktree failure narrows the wave; never put concurrent editors in the project
+directory. Check the returned commit, actual changed-file ownership and
+captures in the declared workspace before integration. Integrate completed task
+commits through git, preserving existing work. Report a merge conflict and
+route it back to the executor; do not resolve project code yourself. Remove
+only owned worktrees after their work is integrated or safely recorded.
 
 Only the coordinator publishes the complete candidate through bundled
 `sync.mts --publish`; children return results/captures, not state writes. Only

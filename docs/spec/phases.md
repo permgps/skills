@@ -837,7 +837,25 @@ under the volume ceiling is one таск carrying the whole spec, which would th
 pay a merge for nothing. Isolation is a property of the wave, not of the таск.
 
 Each worktree is merged back when its таск finishes, and the next wave starts
-only from the merged result. **A merge conflict between two таски of one wave is
+only from the merged result. **So the orchestrator makes every worktree itself,
+with `git worktree add` from the local `HEAD`, on every host, and never uses a
+host's own isolation.** Claude Code raises its own from the remote's default
+branch, and a прогон commits without pushing, so such a tree lacks the earlier
+waves; a probe on 2026-12-23 showed exactly that
+([`../parity-verification.md`](../parity-verification.md)). The trees live in
+`.claude/worktrees/maestro-<slug>-<NN>`, where a субагент may write without a
+permission question, and one line in `.git/info/exclude` keeps them out of
+`git status`. Each is dropped, with its branch, once its таск has landed and
+its evidence is imported.
+
+**The executor is handed the commit its workspace starts from and compares it
+with `HEAD` before its first write.** On a mismatch it writes nothing and
+returns. The tree is raised again and the таск launched once more, which is not
+a retry; a second mismatch narrows the wave to one таск. The return check would
+see the same fault as `commit-not-base`, but only after the executor has spent
+its whole context.
+
+**A merge conflict between two таски of one wave is
 a defect in the cut, not a merge to be resolved** — it is the file-ownership rule
 being contradicted after the fact. It is reported against the plan, because
 resolving it means deciding what the project's code should say, and that is the

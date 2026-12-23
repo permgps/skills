@@ -2764,6 +2764,22 @@ then the optional hook.
     session that is not driving the прогон and a 200 KB transcript line.
   - **Cost:** one file outside every прогон, its tests and an install section.
 
+- [ ] **The Stop After `git init` May No Longer Be Needed** — found while
+  reproducing the first item, not part of the reading.
+  - **Gap:** on Claude Code a прогон that initialises the repository stops and
+    asks for a new session, because the host could not raise worktrees until
+    then. The прогон now makes its own, and one probe on 2026-12-23 raised a tree
+    and wrote to it in the very session that ran `git init`
+    (`docs/parity-verification.md` › *Worktree Base*).
+  - **Scope:** repeat the probe with a whole parallel wave, landing included.
+    If it holds, the dials phase goes on after `git init` on this host as it
+    does on every other. If it does not, the reason written beside the stop is
+    replaced with what failed.
+  - **Acceptance evidence:** the probe recorded, and `VCS_ANCHORS` matching the
+    decision.
+  - **Cost:** one paragraph in `phases/0-dials.md` and its copies in
+    `docs/spec/dials.md`, `docs/spec/hosts.md` and `README.md`.
+
 **Deferred**, each with the condition that reopens it:
 - **re-checking doubtful review findings with a second reader.** Nothing here
   says how often a review finding is false. Count them first over finished

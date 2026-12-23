@@ -112,8 +112,9 @@ shell call. Parent cwd changes do not change child defaults. Say that other
 agents may be working and that the executor must preserve their edits.
 
 For a ready non-overlapping wave wider than one, create one owned branch and
-worktree per task through shell/git (for example `git worktree add -b <owned-task-branch>
-<absolute-owned-workspace> <integrated-base>`). Supply only that task and
+worktree per task through shell/git, with the raise block in the build phase's
+step 3: it starts at the current `HEAD` and prints both commits. Hand the child
+the absolute workspace and that commit. Supply only that task and
 interfaces plus its allowed verification inputs. Worktree failure narrows the
 wave; never put concurrent editors in the project directory. Check returned
 commit, actual changed-file ownership and captures in its declared workspace

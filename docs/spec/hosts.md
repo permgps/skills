@@ -97,7 +97,7 @@ place it can be recorded cheaply.
 
 | Host | Status |
 |---|---|
-| Claude Code | supported. The capability set above is what v1 was written against, with one measured exception: **worktree isolation is unavailable when the session began outside a git repository**, because the host settles that question at session start and a later `git init` does not reopen it. Committing is unaffected. So a прогон that initialises the repository at its first step stops there and hands the user a line to paste into a new session, which then starts inside the repository. Ordered tool calls are expected: the harness runs a call that changes state alone, in the order sent, before the calls after it — and the preflight probe still settles it per прогон |
+| Claude Code | supported. The capability set above is what v1 was written against, with two measured exceptions, both of the host's **own** worktrees and neither of `git worktree add`, which is what a прогон uses. They start from the remote's default branch rather than the local `HEAD`, and they are unavailable when the session began outside a git repository, because the host settles that question at session start and a later `git init` does not reopen it (both probed 2026-12-23, Claude Code 2.1.357). Committing is unaffected. A прогон that initialises the repository at its first step still stops there and hands the user a line to paste into a new session; whether that stop is still needed is an open roadmap item. Ordered tool calls are expected: the harness runs a call that changes state alone, in the order sent, before the calls after it — and the preflight probe still settles it per прогон |
 | Codex CLI | **unverified** — partial runs have been attempted; no complete successful brief-to-report run is established |
 | Codex app | **unverified** — requires separate discovery and complete-run evidence; CLI evidence does not establish app support |
 | Gemini CLI | **unverified** — the bundle installs, and no прогон has been run on it. It has no model per subagent: a subagent's model is fixed in its definition file or `settings.json`, so the models dial degrades there |
@@ -268,8 +268,8 @@ as `model`, `reasoning_effort` and `agent_type` rules.
 
 Executors alone write project code. Each handoff names an absolute workspace,
 owned files and explicit cwd for every shell call. Concurrent editing requires
-observed native concurrency and actual separate git worktrees, created and
-integrated by the coordinator. Before integration check ownership, result and
+observed native concurrency and actual separate git worktrees, created by the
+coordinator from the current `HEAD` and integrated by it. Before integration check ownership, result and
 commit; preserve other edits and report conflicts. Without either capability,
 use one editing task per wave and dispatch fresh readers sequentially.
 Only the coordinator publishes state via the bundled `sync.mts` and owns the
@@ -324,7 +324,8 @@ host setting mid-прогон.
 
 Executors alone write project code. Concurrent editing requires observed
 concurrency and real git worktrees, which the coordinator creates itself with
-`git worktree add` to an absolute path and hands to the child as `cwd`. Never
+`git worktree add` from the current `HEAD` and hands to the child as `cwd`, an
+absolute path. Never
 call `create_worktree`: it moves the calling session into the new checkout, and
 the coordinator's directory is the run's. A sandbox that refuses the worktree
 narrows editing waves to one таск. Only the coordinator publishes state via the

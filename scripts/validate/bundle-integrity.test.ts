@@ -13,6 +13,7 @@ import {
   BRIEFING_ANCHORS,
   CUT_ANCHORS,
   VOLUME_ANCHORS,
+  WORKTREE_ANCHORS,
   DIAGNOSIS_ANCHORS,
   REFERENCE_ANCHORS,
   REPORT_ANCHORS,
@@ -654,6 +655,32 @@ for (const anchor of VCS_ANCHORS) {
       assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
       await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
       const violations = (await checkBundle(copy)).filter(v => v.check === 'vcs');
+      assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
+      assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
+    });
+  });
+}
+
+// --- an isolated таск starts from the commit it was handed ------------------
+
+test('every worktree anchor names a file the shipped bundle has, and the bundle carries them all', async () => {
+  await withShippedCopy(async copy => {
+    for (const anchor of WORKTREE_ANCHORS) {
+      const body = await readFile(path.join(copy, anchor.file), 'utf8');
+      assert.ok(body.replace(/\s+/g, ' ').includes(anchor.literal), `${anchor.file}: ${anchor.literal}`);
+    }
+    assert.deepEqual((await checkBundle(copy)).filter(v => v.check === 'worktree'), []);
+  });
+});
+
+for (const anchor of WORKTREE_ANCHORS) {
+  test(`${anchor.file} losing "${anchor.literal}" is the one worktree finding, named on that file`, async () => {
+    await withShippedCopy(async copy => {
+      const target = path.join(copy, anchor.file);
+      const flat = (await readFile(target, 'utf8')).replace(/\s+/g, ' ');
+      assert.ok(flat.includes(anchor.literal), `${anchor.file} carries no "${anchor.literal}"`);
+      await writeFile(target, flat.split(anchor.literal).join('removed'), 'utf8');
+      const violations = (await checkBundle(copy)).filter(v => v.check === 'worktree');
       assert.deepEqual(violations.map(v => v.file), [anchor.file.split('/').join(path.sep)]);
       assert.ok((violations[0]?.message ?? '').includes(anchor.literal), violations[0]?.message);
     });
