@@ -2607,6 +2607,182 @@ re-litigated:
   `phases/8-repair.md` step 3 and the acceptance startup classification. The
   git refusal case is added by the third item above.
 
+### Not From A Прогон: An Eighth Outside Reading — 2026-12-23
+
+Items from an eighth outside reading, made on 2026-12-23 against `0144961`.
+None of them was observed in a real прогон, and each says so by its place under
+this heading. The same rules apply as above: nothing is copied, each item is
+re-derived from our own specification, and the source is named nowhere, so D1
+holds. The host's own documentation is cited where a rule depends on what the
+host does.
+
+Order: the first item goes first and alone, because it is a likely defect on
+the main host. The small wording rules follow, then the three planning rules,
+then the optional hook.
+
+- [ ] **A Worktree Starts From The Commit The Wave Was Handed** — name the
+  commit an isolated таск starts from, on every host.
+  - **Gap:** `references/codex.md` and `references/dsh.md` pass
+    `<integrated-base>` to `git worktree add`, and `phases/5-build.md` step 3
+    names no commit at all. Claude Code branches a subagent's worktree from the
+    remote's default branch unless its `worktree.baseRef` setting is `"head"`,
+    and falls back to the local `HEAD` when no remote is configured
+    (https://code.claude.com/docs/en/worktrees.md, read 2026-12-23). A прогон
+    commits locally and does not push, so in a project with a remote a later
+    parallel wave would start without the earlier waves. Only `--returns-check`
+    would notice (`commit-not-base`), after the executor has spent its whole
+    context.
+  - **Scope:** reproduce it first, in a throwaway repository. Then the
+    coordinator makes each worktree itself from the current `HEAD`. The
+    executor compares `HEAD` with the commit it was handed before its first
+    write, and on a mismatch writes nothing and returns. A mismatch is
+    relaunched once and is not a retry; a second one narrows the wave to one
+    таск. Changing `worktree.baseRef` is not the fix, because it lives in the
+    user's settings.
+  - **Acceptance evidence:** the reproduction recorded in
+    `docs/parity-verification.md`. A test runs the phase's own git block with a
+    remote and unpushed commits, with a remote and none, and with no remote,
+    and each worktree starts at the local `HEAD`. Bundle anchors with removal
+    tests.
+  - **Cost:** step 3 of the build phase, one probe row in preflight, one check
+    in the executor's brief, and the two host recipes. No state change.
+
+- [ ] **Silence Is Not An Answer** — say what does not count as a reply at a
+  stop.
+  - **Gap:** `SKILL.md` › *Asking A Question* excludes only «Не понял». An
+    empty or cancelled reply, an option the host preselected, and time running
+    out are not mentioned, so a прогон could read any of them as consent.
+  - **Scope:** one sentence beside the «Не понял» rule, and its copies in
+    `docs/spec/phases.md` and `README.md`. `SKILL.md` sits at its line ceiling,
+    so the sentence replaces a line instead of adding one.
+  - **Acceptance evidence:** the existing anchor covers the new sentence, and
+    its test fails when the sentence is removed.
+  - **Cost:** one sentence.
+
+- [ ] **A Mock Behaves Like What It Replaces** — a mock carries the source of
+  its behaviour.
+  - **Gap:** `prompts/executor.md` says what may be mocked, not how the mock
+    must behave. A mock written from memory passes a test against an API that
+    does not exist, and *Detector Qualification* in `prompts/reviewer.md` has
+    no row for it.
+  - **Scope:** a mock behaves like the real dependency, and a comment beside it
+    names where that behaviour came from: a recorded response, types or
+    documentation. A mock with no source is a blocking check-quality finding.
+    Mocks of time and randomness need none.
+  - **Acceptance evidence:** `TESTING_ANCHORS` rows in both briefs, with
+    removal tests.
+  - **Cost:** one sentence in the executor's brief and one row in the
+    reviewer's.
+
+- [ ] **A Требование Keeps The Strength Of The User's Words** — «must»,
+  «preferably» and «may» survive the manifest.
+  - **Gap:** step 2 of `prompts/manifest-reader.md` compares numbers, negation
+    and exceptions, not the strength of a request or the condition under which
+    it applies. «Check only while the service is stopped» never permits
+    stopping the service, and nothing says so.
+  - **Scope:** a row keeps the modality of the user's words and any condition
+    on when it applies. The reader compares both. No new status.
+  - **Acceptance evidence:** bundle anchors in the reader's brief and in
+    `phases/1-manifest.md`, with removal tests.
+  - **Cost:** two sentences in the brief, one in the phase, one in the spec.
+
+- [ ] **Frontmatter A Strict Installer Accepts** — refuse a value YAML would
+  misread.
+  - **Gap:** `parseFrontmatter` in `scripts/validate/bundle-integrity.ts` reads
+    line by line and accepts values a strict YAML parser rejects. An installer
+    that rejects the frontmatter skips the skill silently.
+  - **Scope:** `npm run bundle` refuses an unquoted value holding `: ` or ` #`,
+    or opening with a reserved character. Quoted values, URLs and `metadata:`
+    with nested keys still pass. No YAML parser is added.
+  - **Acceptance evidence:** a test per refused and accepted shape, and both
+    shipped bundles pass.
+  - **Cost:** one check in the validator.
+
+- [ ] **Scout Cites Only Pages It Opened** — a search snippet is not a source.
+  - **Gap:** section 4 of `skills/scout/steps/2-search.md` asks where a finding
+    came from, not that the page was opened. A snippet or a remembered address
+    satisfies it.
+  - **Scope:** a finding cites only a page opened in this session. Scout's
+    specification carries the same rule.
+  - **Acceptance evidence:** a case in `scripts/scout/contract.test.ts`, failing
+    when the rule is removed. Whether a page was really opened is held by the
+    text only.
+  - **Cost:** one sentence in the step and one in the spec.
+
+- [ ] **Таски That Share A Port Do Not Run Side By Side** — name the runtime
+  resources a таск's checks need.
+  - **Gap:** separate worktrees isolate files, not ports, databases,
+    containers or caches, and the bundle says nothing about them. Two parallel
+    таски can fail each other's checks without touching one file in common.
+  - **Scope:** each task file names the ports, databases, containers and caches
+    its checks need. Two таски that share one get separate names or an order
+    through `blockedBy`. The plan-consistency reader reports an unordered clash.
+  - **Acceptance evidence:** `CUT_ANCHORS` rows with removal tests. No script
+    compares the lists.
+  - **Cost:** one row in the task file, one check in the reader's brief, one
+    sentence in the executor's.
+
+- [ ] **A Changed Name Brings Its Consumers** — the existing-code reader says
+  who uses what the work touches.
+  - **Gap:** section 4 of `prompts/existing-code-reader.md` lists the touched
+    names, not who uses them. A change to a shared function reaches its callers
+    only if an executor happens to look, and the reviewer is not given
+    `codebase.md`.
+  - **Scope:** `codebase.md` gains a *Used by* column: paths, `none found` or
+    `not inspected`. The spec says what happens to each consumer of a changed
+    name, including errors, pagination and repeated calls. The plan gives each
+    one an owner or a check.
+  - **Acceptance evidence:** `CODEBASE_ANCHORS` rows with removal tests.
+  - **Cost:** one column, one paragraph in the spec phase, one in the plan
+    phase, one check in the consistency reader's brief.
+
+- [ ] **Independent Modes Are Checked In Combination** — the spec lists the
+  combinations it supports.
+  - **Gap:** *Integrated Outcomes And Readiness* in `phases/3-spec.md` lists
+    variants one at a time. A fault that needs two modes together has no check
+    and no owner.
+  - **Scope:** where behaviour depends on two or more independent modes, the
+    spec lists the supported combinations and gives each a check. In existing
+    code, one real project file goes through the main path. Never a full
+    cross-product.
+  - **Acceptance evidence:** bundle anchors with removal tests.
+  - **Cost:** one paragraph in the spec phase, one in the plan phase.
+
+- [ ] **An Optional Guard Against A Silent Stop** — on Claude Code only, a hook
+  the user may install refuses a turn that ends with work open and no question.
+  - **Gap:** «A turn that is not a question is not a stop» in `SKILL.md` is
+    prose and nothing else. A Claude Code `Stop` hook receives
+    `background_tasks`, `stop_hook_active` and the transcript path. It does not
+    run on a user interrupt, and the host ends the turn after eight blocks in a
+    row, so it helps and guarantees nothing.
+  - **Scope:** `tools/guard-stop.mts`, installed by the user like
+    `guard-git.mts` and named by no bundle file. It blocks only when the прогон
+    is active, has no `awaiting` or `interruptedAt`, no background task is
+    running, and the session's own transcript shows it publishing under the
+    прогон's holder token. Anything it cannot read lets the turn end.
+  - **Acceptance evidence:** a test per blocking and silent case, including a
+    session that is not driving the прогон and a 200 KB transcript line.
+  - **Cost:** one file outside every прогон, its tests and an install section.
+
+**Deferred**, each with the condition that reopens it:
+- **re-checking doubtful review findings with a second reader.** Nothing here
+  says how often a review finding is false. Count them first over finished
+  прогоны; revisit if the share is worth a second reading.
+- **testing a prompt edit on saved cases.** Every case is a paid run of an
+  agent. Revisit when there is a budget for such runs.
+- **the Maestro version in the run state.** A new field means a new contract
+  version. It goes in with the next contract bump, not on its own.
+
+**Considered and declined in the same reading**, recorded so it is not
+re-litigated:
+- **a pinned verifier executed from a hook**;
+- **a ledger of the instructions a session has loaded**;
+- **leases on таски.** The open item on two orchestrators gives the reason: a
+  lease needs something to expire it;
+- **tracker integration and a setup wizard**;
+- **a YAML parser as a dependency.** The two shipped frontmatters are flat, and
+  a check on the few shapes YAML misreads covers them.
+
 ## Completed
 
 | Milestone | Date |
