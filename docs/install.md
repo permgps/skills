@@ -24,23 +24,20 @@ Install both, or install one; the section below is about how to say which.
 - **To develop it:** Node.js 22.18 or newer, because the repository's own scripts
   are TypeScript executed by Node's native type stripping.
 
-**Run Maestro inside a git repository, and initialise it before you start the
-agent session.** It can run without one, but two things depend on it.
-The final отчёт is checked against what actually reached version control, and
-outside a repository that check has nothing to read. And parallel таски each run
-in a git worktree made from your latest commit, so without a repository every
-wave of the прогон narrows to one таск. Both are avoided by running `git init`
-first.
+**Run Maestro inside a git repository.** It can run without one, but two things
+depend on it. The final отчёт is checked against what actually reached version
+control, and outside a repository that check has nothing to read. And parallel
+таски each run in a git worktree made from your latest commit, so without a
+repository every wave of the прогон narrows to one таск.
 
-If you did not, Maestro checks before it asks anything else. In `semi`,
-`interview` and `manual` it offers to initialise a repository with a first
-commit; in `full` it does so without asking. The commit leaves environment
+If there is no repository, Maestro notices before it asks anything else. In
+`semi`, `interview` and `manual` it offers to initialise a repository with a
+first commit; in `full` it does so without asking. The commit leaves environment
 files, private keys and dependency folders out through `.git/info/exclude`,
 which is local to the repository. Maestro never installs git and never sets
 `user.name` or `user.email`: when either is missing it names the command and
-lets you stop or go on without version control. On Claude Code a successful
-`git init` ends that прогон at once and prints a `/maestro …` line with your
-arguments; start a new session in the project and paste it. Declined, the
+lets you stop or go on without version control. After a successful `git init`
+the прогон goes on in the same session, on every host. Declined, the
 announcement says that every wave is one таск wide and nothing is committed.
 Scout, run before `/maestro`, prints the same warning after its бриф.
 

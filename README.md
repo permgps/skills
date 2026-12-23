@@ -55,7 +55,7 @@ yet run in front of a real прогон — see [Limitations](#limitations) and
 
 ```bash
 cd my-project
-git init                              # before you start the agent session
+git init                              # or let Maestro offer it when it starts
 npx skills add permgps/skills -y      # installs every skill the default branch carries
 ```
 
@@ -98,14 +98,13 @@ checking that its commits are still there.
 - **Node.js 22.18+ with native TypeScript stripping**, for Maestro. Preflight
   runs a real `.mts` probe rather than reading a version string, and stops with
   the prerequisite named if the probe fails. Scout needs no runtime.
-- **A git repository, initialised before the session starts.** The final
-  отчёт is checked against what reached version control, and parallel таски
-  each run in a git worktree made from your latest commit. If you forget,
-  Maestro checks first, before any question: it offers a repository with a
-  first commit that leaves environment files, keys and dependency folders out
-  (in `full` it makes one without asking), and on Claude Code it then stops
-  with a `/maestro …` line to paste into a new session. Decline, and the
-  announcement says what that costs. Scout warns about it after the бриф.
+- **A git repository.** The final отчёт is checked against what reached
+  version control, and parallel таски each run in a git worktree made from your
+  latest commit. If there is none, Maestro checks first, before any question:
+  it offers a repository with a first commit that leaves environment files, keys
+  and dependency folders out (in `full` it makes one without asking), and goes
+  on in the same session. Decline, and the announcement says what that costs.
+  Scout warns about it after the бриф.
 - **Git that this session can write to.** Reading the repository is not
   enough: every rollback point and every landed таск is a commit. Right after
   it creates the run, preflight runs `git add --dry-run --force` on the run's

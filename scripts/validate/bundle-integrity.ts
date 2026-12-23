@@ -1208,7 +1208,7 @@ export const WORKTREE_ANCHORS: readonly Anchor[] = [
 /** Scout's warning, printed after the бриф when the project has no repository. */
 export const SCOUT_VCS_ANCHORS: readonly Anchor[] = [
   { file: 'steps/5-compose.md', literal: 'git rev-parse --is-inside-work-tree',
-    why: 'Scout is often the session before /maestro, the one moment a git init costs nothing' },
+    why: 'Scout is often the session before /maestro, so the user can settle git before its first question' },
 ];
 
 /**

@@ -177,9 +177,10 @@ number that claimed more than that would be claiming it falsely.
   then ran every wave one таск wide. The dials phase now checks git first,
   before any question or write. It offers a repository with a first commit
   (`full` makes one without asking). The commit excludes environment files,
-  keys and dependency folders through `.git/info/exclude`. On Claude Code,
-  where a mid-session `git init` gives no worktrees, the прогон then stops with
-  a `/maestro …` line for a new session. A missing git binary or identity is
+  keys and dependency folders through `.git/info/exclude`, and the прогон goes
+  on in the same session. That holds on Claude Code too: the прогон makes its
+  own worktrees, and whole waves landed in sessions that ran `git init`
+  (`docs/parity-verification.md`). A missing git binary or identity is
   named, never fixed. A declined offer is a line in the announcement, and Scout
   warns after the бриф. `vcs-init.test.ts` runs the phase's own command block.
   No contract bump.
