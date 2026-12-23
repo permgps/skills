@@ -2939,35 +2939,13 @@ re-litigated:
   next session in front of a прогон nobody is driving. So the user is asked, and
   the reason is written where the field is defined rather than left as a gap
   somebody rediscovers.
-- **No прогон has yet run under either new rule.** `heldBy` is written by no
-  finished прогон, and no таск has been repaired since `commits` became a list.
-  Both are held by `npm run state`, by `scripts/state/write.ts` refusing the
-  write, and by tests — but a rule a real run has not exercised is a rule this
-  repository has been wrong about before.
-- **No прогон has yet run under contract 6.** Readiness, defects, strategy
-  reviews and the new G3/G4 rules are held by validators, gate scripts and a
-  synthetic regression of the failed run, and by nothing that has met a real
-  build. Two live scenarios, `setup-readiness` and `batch-without-closure`,
-  are prepared in the completion workflow and have not been run against any agent
-  host. The executor return format and detector qualification are held by prompts
-  and review only; no validator reads them.
-- **`manual` is the one mode no прогон has run.** `full`, `semi` and `interview`
-  each have a finished отчёт behind them; `manual` differs from `interview` in
-  exactly two cells — the spec gate and the plan gate — and neither has been
-  exercised by a real run.
-- **The state's list contract is honoured by the page, not yet by a writer.**
-  `board-sizes` recorded gate findings, `debt.assumptions` and `additions` as
-  records where the contract says strings; the dashboard stopped printing
-  `[object Object]` and `SKILL.md` now tells the writer the shape, but no прогон
-  has yet been started under that rule.
-  **For `tasks[].status` this is now closed at the writer as well.** The same
-  прогон wrote a таск `pending`, which is a стадия's word; `sync.py` runs after
-  every write and rejects a status the contract does not define, and
-  `scripts/validate/state-matches-spec.ts` holds its copy of the four sets to
-  the specification. The remaining gap is the list fields above, which no
-  checker present in a run reads.
+- **The two contract-6 live scenarios have not been run.** `setup-readiness` and
+  `batch-without-closure` are prepared in the completion workflow and have met no
+  agent host. Detector qualification is held by the reviewer's brief alone; no
+  validator reads it. The executor's return format is no longer in that state:
+  build step 1a runs `--returns-check` on every return.
 - **No Scout session has been run.** The skill is held by two validator runs,
-  nineteen contract tests and its own specification, and by nothing that has met
+  its contract tests and its own specification, and by nothing that has met
   a user. Everything the specification says about judgement made at run time —
   whether a question is a fork or a preference, whether a proposal's stated source
   really is a contradiction, whether a sweep's finding is a fact or a заявление —
@@ -2988,18 +2966,22 @@ re-litigated:
   манифест. By the last hop an injected instruction is indistinguishable from the
   user's own decision. `B3` is written into Scout's boundary and into every
   субагент briefing, and — like `S6` in Maestro — it is a rule nothing validates.
-- **The two-bundle install is measured, not published.** `npx skills add
-  permgps/skills` still reaches a default branch holding one `SKILL.md`. What
-  F14 establishes is what the CLI does with two, against a `git archive HEAD`
-  export. The install page says which of the two it is describing.
+- **No install of both bundles from `permgps/skills` has been recorded.** The
+  default branch carries both now. What F14 establishes is what the CLI does with
+  two, against a `git archive HEAD` export, and `docs/install.md` says so. One
+  `npx skills add permgps/skills -y` in an empty directory settles it; the result
+  goes into that page.
 - **The Codex dispatch example describes a schema this machine does not run.**
   `references/codex.md` gives the `multi_agent_v2` shape (`task_name`,
-  `fork_turns: "none"`). The local `codex-cli 0.161.0` has v2 disabled and v1
-  enabled, and v1 takes `fork_context` and no `task_name`. This was read from the
-  Codex source on 2026-10-09. The recipe is written conditionally ("with a
-  schema exposing these fields") and tells the agent to inspect the actual
-  tool, so it is not wrong. Its only worked example is just for the other
-  version. Fix it when *A Models Dial* touches that file.
+  `fork_turns: "none"`). The local `codex-cli 0.163.0` has `multi_agent` on and
+  `multi_agent_v2` off (`codex features list`, 2026-12-23). The v1 shape, which
+  takes `fork_context` and no `task_name`, was read from the Codex source at
+  0.161.0 on 2026-10-09 and not since. The recipe is written conditionally ("with
+  a schema exposing these fields") and tells the agent to inspect the actual
+  tool, so it is not wrong; its only worked example is for the other version.
+  This was to be fixed when *A Models Dial* touched that file. That item closed on
+  2026-10-11 and left the example as it was, so no item carries it now: read the
+  v1 schema again, then add its shape beside the v2 one.
 - **What review costs is not measured.** `scripts/metrics` reads the run state
   and nothing else, so it sees no tokens. The decision to keep a review for
   every таск (third outside reading, 2026-10-09) rests on how phase 6 is built,
@@ -3008,7 +2990,35 @@ re-litigated:
   **2026-10-23:** *A Run's Cost Is Measured From The Host's Own Log* (sixth
   outside reading) is the item that produces the numbers. The tool exists
   (`npm run metrics:cost`); no прогон has been measured with it yet.
-- The Codex and Gemini CLI rows in `docs/spec/hosts.md` read **unverified**: the
-  bundle installs on both and no прогон has been run on either. A row moves to
+  **2026-12-23:** it needs no new прогон. Four finished прогоны under contract 10
+  carry `estimatedLines` on every таск, and host session files of the same dates
+  are still on disk for three of them. The same measurement fills the volume
+  ceiling's pending row in `docs/parity-verification.md`.
+- **The Codex, Gemini CLI and dsh rows in `docs/spec/hosts.md` read
+  *unverified*:** no complete прогон has been run on any of them. A row moves to
   *supported* when one has, and not when the documentation says a capability
   exists.
+
+### Closed Open Items — 2026-12-23
+
+Closed by reading twelve recorded прогоны, eleven of them finished, under
+contracts 2, 3, 7 and 10. This update changed no code.
+
+- **`heldBy` and `tasks[].commits` had met no real прогон.** Nine finished прогоны
+  carry `heldBy`, and seven have таски with more than one commit: in one of them
+  40 таски of 47, after 64 repair attempts.
+- **No прогон had run under contract 6.** Its rules carry on in contracts 7 and
+  10, and nine finished прогоны ran under those. Seven recorded readiness and four
+  recorded defects; one of them holds 183 readiness records, 66 defects and 10
+  strategy reviews. The two live scenarios stay open above.
+- **`manual` was the one mode no прогон had run.** One closed on 2026-12-09 with 47
+  таски. Its `answers.md` records the question at the spec gate and the user's
+  approval, and that the plan would go to the user after its last G3 round. Nothing
+  there records the reply at the plan gate, only a wait of two hours that ends
+  just before the build starts.
+- **The state's list contract had no checker at the writer.** `validate.mts`
+  refuses a record where a gate's `findings`, `debt.assumptions` or `additions`
+  should hold a string, and publication runs it on every write. Each case was
+  tried on a real state in memory. All twelve recorded states hold strings.
+- **The two-bundle tree was not published.** `origin/main` holds both `SKILL.md`
+  files. The install from it stays open above.
