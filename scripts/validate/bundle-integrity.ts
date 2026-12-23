@@ -1002,6 +1002,8 @@ export const MODEL_ANCHORS: readonly Anchor[] = [
     why: 'the resident rule every dispatching phase applies; a gate rests on its judge being no weaker' },
   { file: 'SKILL.md', literal: 'open it with `maestro:<brief>`',
     why: 'the label metrics:cost attributes a subagent\'s cost by; without it every context is unattributed' },
+  { file: 'SKILL.md', literal: '`maestro:executor 03`, with no word between',
+    why: 'recorded прогоны put words of their own before the id, and none of their executors could be matched to a таск' },
   { file: 'phases/0-preflight.md', literal: '--config-models',
     why: 'the one helper-owned change to the user\'s config; a hand-merged edit is the ritual it removes' },
   { file: 'phases/3-spec.md', literal: 'on the `standard` model',
