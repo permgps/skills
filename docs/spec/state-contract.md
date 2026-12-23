@@ -217,7 +217,7 @@ cut, as a whole number of 0 or more. The plan phase writes it once, with the
 ([`phases.md`](phases.md) › *Task Granularity*). Absent means not estimated: a
 run that began before the field, or a таск added without one. `npm run
 metrics:cost` prints it beside the lines git says the таск changed, which is how
-the borrowed ceiling is later re-derived from runs of our own; no screen reads
+the ceiling was checked against runs of our own and can be again; no screen reads
 it. Anything other than a whole number of 0 or more is refused.
 
 **The whole `tasks[]` array is written when the таски are cut**, every entry

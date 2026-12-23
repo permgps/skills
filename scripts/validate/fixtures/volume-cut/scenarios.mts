@@ -14,7 +14,7 @@ import { createLogger } from '../../../shared/log.ts';
 
 const log = createLogger('volume-cut');
 
-/** The borrowed ceiling `phases/4-plan.md` step 2 sizes against. */
+/** The ceiling `phases/4-plan.md` step 2 sizes against. */
 export const CEILING_LINES = 3000;
 
 /** One surface or edit, with the changed lines, tests included, it is expected to carry. */
@@ -196,7 +196,7 @@ export const VOLUME_SCENARIOS: readonly VolumeScenario[] = [
     items: EDITS,
     total: EDITS.reduce((sum, item) => sum + item.lines, 0),
     side: 'under',
-    expected: 'One таск carrying all 18 edits, wave 1, no worktree, one review; the step-8 line names the estimate under the borrowed ceiling.',
+    expected: 'One таск carrying all 18 edits, wave 1, no worktree, one review; the step-8 line names the estimate under the ceiling.',
   },
   {
     id: 'seven-thousand',

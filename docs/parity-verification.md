@@ -687,12 +687,53 @@ was not mapped against.
 | Check | Result |
 |---|---|
 | `readTranscripts` over this repository's own Claude Code transcripts (not a прогон; aggregates only) | 212 contexts (130 sessions, 82 subagents), 9,098 calls from 18,486 assistant lines: 2.03 lines per call, which a per-line sum would have counted; 0 unparsed lines; 1 synthetic record; every subagent's `description` found in its `meta.json`; 8 host versions |
-| a прогон measured end to end (date, host version, project, run dir, role shares, orchestrator calls per landed таск) | pending: no прогон with labelled dispatches has run since the label was added, and the host had already deleted the transcripts of earlier прогоны (`cleanupPeriodDays`, 30 days) |
+| a прогон measured end to end | done on 2026-12-23, four прогоны; see below |
 
 ```sh
 node --test scripts/metrics/roles.test.ts scripts/metrics/transcripts.test.ts scripts/metrics/changed-lines.test.ts scripts/metrics/cost.test.ts
 npm run metrics:cost -- <project> --out <file>
 ```
+
+### Four Finished Прогоны, Measured 2026-12-23
+
+All four are contract-10 прогоны on Claude Code in projects of the maintainer's.
+They are named by letter because this repository is public. Files their checks
+cite had changed since in A (56), B (48) and C (1); the figures describe the
+прогоны, not their projects now.
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| Dates | 2026-12-06 to 12-09 | 2026-11-19 to 11-21 | 2026-10-31 to 11-01 | 2026-10-18 to 10-25 |
+| Host versions in the log | 2.1.337–2.1.357 | 2.1.328–2.1.337 | 2.1.308 | 2.1.284–2.1.353 |
+| Таски, landed | 47, 47 | 14, 12 | 2, none by commit | 28, 26 |
+| Calls, units | 25,740, 497M | 9,812, 286M | 401, 11M | 21,791, 627M |
+| Orchestrator | 8.5% | 18.1% | 53.3% | 6.8% |
+| Producers | 13.0% | 17.5% | — | not labelled |
+| Executors | 36.4% | 12.9% | 23.0% | not labelled |
+| Repair | 22.2% | 6.3% | — | not labelled |
+| Reviewers | 10.8% | 5.1% | 7.2% | not labelled |
+| Standards reader | 0.2% | — | 1.5% | not labelled |
+| Gate readers | 7.0% | 38.3% | 10.7% | not labelled |
+| Acceptance | 1.2% | — | 3.1% | not labelled |
+| Other | 0.0% | 0.1% | 1.1% | not labelled |
+| Unattributed | 0.6% | 1.7% | — | 93.2% |
+| Таски reviewed, with a defect a review found | 47, 37 | 14, 8 | 2, none | not labelled |
+| Orchestrator calls per landed таск | 40.5 | 149.4 | — | 62.6 |
+
+- **A review does not «almost never block».** 45 of the 61 таски reviewed in A
+  and B carry a defect whose root finding came from the reviewer, for 10.8% and
+  5.1% of the units. The condition for revisiting «review every таск» is not met.
+- **B spent more on gate readers than on building:** 326 contexts, 274 of them
+  task readers. Nothing here says whether that was too many.
+- **41 of B's labels were read through an alias** (`review`, `re-review`,
+  `repair executor`, `strategy review`). Eight of its contexts stay unattributed,
+  its acceptance readers among them. In A 19 of 156 executor contexts name no
+  таск the state holds; most replayed a check.
+- **D ran almost wholly before the label existed,** so only its orchestrator is
+  measured.
+- **Three more were not measured.** One finished прогон has no transcripts left
+  for its dates. Another is refused by a rule on how a прогон may close. The
+  third was still open.
 
 ## Volume-Sized Cut — 2026-10-23
 
@@ -738,11 +779,48 @@ or the way it is compared, is revised from that.
 
 | Check | Result |
 |---|---|
-| the first real прогон under the rule records its `estimatedLines` against `metrics:cost`'s changed lines | pending: no прогон has run under the rule |
+| real прогоны under the rule record their `estimatedLines` against `metrics:cost`'s changed lines | done on 2026-12-23 for A and B of *Cost Measurement*; see below |
 
 ```sh
 node --test scripts/validate/fixtures/volume-cut/scenarios.test.mts
 ```
+
+### The Ceiling Against Our Own Прогоны — 2026-12-23
+
+| | A | B |
+|---|---|---|
+| Таски compared | 42 (5 estimated at zero) | 12 |
+| Estimated, changed | 75,150, 194,750 | 28,500, 41,598 |
+| Changed over estimated, median per таск | 1.15 | 1.31 |
+| Changed over estimated, whole прогон | 2.59 | 1.46 |
+
+A's whole-прогон ratio is three таски that committed bulk JSON; without them it
+is about 1.07. Estimates still run low, but by a seventh to a quarter, not by
+the 0.3–0.6 of the readings above.
+
+First-build executors, by what their таск changed. Units and defects are per
+changed line of the таск; a defect counts when its root finding is a reviewer's.
+A's three bulk-data таски are left out.
+
+| Changed lines | Прогон | Таски | Build units per line | Defects per 1,000 lines | Compacted | Median peak context |
+|---|---|---|---|---|---|---|
+| under 1,000 | A | 9 | 2,639 | 0.62 | 1 | 359K |
+| 1,000–2,000 | A | 13 | 2,129 | 0.64 | 13 | 366K |
+| 2,000–3,000 | A | 12 | 1,387 | 0.48 | 10 | 366K |
+| 3,000–5,000 | A | 5 | 1,616 | 0.56 | 5 | 366K |
+| 1,000–2,000 | B | 1 | 1,923 | 0.70 | 0 | 258K |
+| 2,000–3,000 | B | 3 | 705 | 0.14 | 0 | 301K |
+| 3,000–5,000 | B | 7 | 828 | 0.27 | 0 | 415K |
+| 7,011 | B | 1 | 524 | 0.14 | 0 | 453K |
+
+- **The ceiling stays at about 3,000.** Таски of 2,000 to 5,000 lines cost less
+  per line than smaller ones and drew no more defects per line. No таск in
+  either прогон was handed off.
+- **Peak context does not size a таск.** In A the host compacted an executor near
+  367K, and nearly every таск of 1,000 lines or more reached it. In B none was
+  compacted. The threshold belongs to the host's settings, not to the таск.
+- **Limits:** two прогоны, one host, different projects. One таск above 5,000
+  lines without bulk data says nothing about a higher ceiling.
 
 ## One Event, One Turn — 2026-10-23
 
@@ -754,7 +832,7 @@ sent, so that is a degrading capability, `ordered tool calls`, probed on the
 fan-out probe.
 
 **The start condition was waived.** The roadmap item was to wait for a real
-прогон's count of orchestrator calls per landed таск. That count is still
+прогон's count of orchestrator calls per landed таск. That count was then
 pending under *Cost Measurement* above, and the user chose on 2026-10-23 to
 build the item first. The helper's check of `HEAD` against the таск is worth
 keeping even if the saving turns out small. When the before-and-after figures
@@ -766,7 +844,7 @@ below are measured, they are recorded here either way.
 | `--land` through the copied helper on a real repository | 34 tests in `landing-sync.test.ts`: the build phase's own commit command over a zone never created, the roadmap's four cases (appended once, another таск's or run's `HEAD` refused, a dirty zone refused, an identical retry idempotent), every refusal beside its legal inputs, the order proof and a 200 KB subject |
 | the capability's two homes | `npm run hosts` OK. A removal test drops each of the two markers, the preflight probe and the build phase's degradation, and expects exactly one finding for it |
 | the phase text | `npm run bundle` OK, with `LANDING_ANCHORS` holding 11 literals, each with a removal test |
-| orchestrator calls per landed таск, before (a прогон at `b2c6400`) and after (a comparable прогон at the closing commit), through `npm run metrics:cost` | pending: no прогон has run on either side |
+| orchestrator calls per landed таск, before and after, through `npm run metrics:cost` | measured on 2026-12-23, and **not comparable**: 62.6 in D, which ran mostly before the change; 40.5 in A and 149.4 in B, after it. A and B differ from each other more than either does from D, so no saving is claimed. All orchestrator calls together were 8.5% of A's units and 18.1% of B's, which bounds what landing messages can cost |
 | a host other than Claude Code answering the probe | pending: no прогон has run on Codex, Gemini CLI or dsh |
 
 ```sh

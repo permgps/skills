@@ -468,8 +468,8 @@ build will change, tests included, and cuts by that volume rather than by the
 kind of product. Up to about 3,000 changed lines the whole spec goes to one
 executor — one landing, one review — even when it touches many files; above
 that it is about one таск per 3,000 lines. A README or a self-check page always
-travels with the таск it describes. The 3,000 is borrowed, not yet measured on
-our own runs, and the plan says so. You see the estimate and the trade in one
+travels with the таск it describes. The 3,000 held on the two runs
+of our own it was measured on. You see the estimate and the trade in one
 line: fewer reviews and less waiting on landings, less parallel width.
 
 **Your existing code is read once, before the spec.** Preflight checks whether

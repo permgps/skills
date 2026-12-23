@@ -301,11 +301,18 @@ node scripts/metrics/measure.ts <project>/.maestro --json
 The target is the directory that holds `state.js` — `.maestro/`, beside the run
 directories, which is also the default — or the `state.js` file itself.
 
-It reads `state.js` and nothing else, which is the rule
+Every figure comes from `state.js` and nothing else, which is the rule
 [`dashboard.md`](dashboard.md) sets for the same reason: a measurement that
 reached into `manifest.md` or a task file would be a second source of truth about
 a прогон. What the state does not record is printed as a dash rather than
 inferred from a neighbouring field.
+
+**A прогон can be measured after its project has moved on.** A gate refuses a
+state whose evidence no longer matches the files. This command and
+`metrics:cost` read the state as a record instead, and the `recorded evidence`
+line says how many files the checks cite have changed or gone since. No figure
+depends on that line, and a measured прогон is not a verified one. A malformed
+state is still refused.
 
 Exit codes are `0` measured and `2` the state could not be read. There is no `1`:
 this script checks nothing, and a прогон that went badly is measured exactly as
@@ -359,9 +366,16 @@ named in the output: the host's transcripts (Claude Code only; any other
   output 5, cache reads 0.1 except on models priced lower. They are ratios, not
   money, and a run on several models says its units do not convert.
 - **Roles** come from the dispatch label [`dials.md`](dials.md) › *Who Runs On
-  Which Tier* sets, `maestro:<brief> [NN]`. A таск's later executor contexts
-  count as repair; a context handoff is counted as repair too. A context without
-  a readable label is reported as unattributed with the reason, never guessed.
+  Which Tier* sets, `maestro:<brief> [NN]`. The forms recorded прогоны wrote are
+  read too: `executor task 05`, `reviewer re-review task 05`, and
+  `executor repair DF-12`, which is the таск that defect was recorded against. An
+  id counts only when the state holds it, a label naming several таски belongs to
+  none, and a number after another word, as in `wave 02`, is never a таск. Five
+  role names that are not briefs are read through a fixed list
+  (`scripts/metrics/roles.ts`), and the output counts them. A таск's later
+  executor contexts count as repair, as does one whose label says `repair`; a
+  context handoff is counted as repair too. A context without a readable label is
+  reported as unattributed with the reason, never guessed.
   The orchestrator is the run's main session inside the window: its calls of
   the `maestro` skill, and those recording no skill in a session that records
   `maestro` somewhere, a resumed one's replayed records included. Another
@@ -371,6 +385,13 @@ named in the output: the host's transcripts (Claude Code only; any other
 - **The window** runs from `startedAt` to `finishedAt`, or `updatedAt` while
   the run is open; idle time is the closed `waits` (contract 9 on), and before
   that it is `not recorded`.
+- **The volume estimate** is set against the lines git says each таск changed, as
+  a ratio for the run and as the median per таск, because one таск that commits
+  bulk data can carry the run's ratio. A таск with a commit git cannot read is
+  named and left out.
+- **Peak context** stands beside the таск's `handoffs` and the times the host
+  compacted the executor. A compacted context peaks at the host's threshold, so
+  its peak says nothing about the таск's size.
 - **Whether a review blocked** is read from the version-3 verification record:
   a defect on that таск whose root finding came from the reviewer. The review
   file is prose and is not parsed.

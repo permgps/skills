@@ -582,8 +582,8 @@ export const CUT_ANCHORS: readonly Anchor[] = [
  * The literal text that carries «the cut is sized by the volume of change».
  *
  * Matched literally for the reason `MEMORY_ANCHORS` is. The plan phase opens
- * its sizing step with a volume estimate, holds one таск up to a ceiling it
- * marks as borrowed, merges neighbours by volume, never gives a README or a
+ * its sizing step with a volume estimate, holds one таск up to a ceiling whose
+ * basis it states, merges neighbours by volume, never gives a README or a
  * self-check page a таск of its own, keeps expand, migrate, contract a chain of
  * three, records each таск's share as `estimatedLines`, and states the estimate
  * to the user in one line; the plan-consistency reader may observe a thin таск,
@@ -600,8 +600,8 @@ export const VOLUME_ANCHORS: readonly Anchor[] = [
     why: 'a cut sized by the kind of product splits a small build into many thin таски' },
   { file: 'phases/4-plan.md', literal: 'about 3,000 changed lines',
     why: 'the ceiling is the one number the cut is sized against' },
-  { file: 'phases/4-plan.md', literal: 'it is borrowed: no прогон of ours has measured it yet',
-    why: 'a borrowed figure presented as our own would never be re-derived' },
+  { file: 'phases/4-plan.md', literal: 'then measured on two прогоны of ours',
+    why: 'a ceiling that does not say what it rests on cannot be checked against the next measurement' },
   { file: 'phases/4-plan.md', literal: 'Up to the ceiling, one таск',
     why: 'every thin таск pays a cold start, a G3 reading, a landing and a review' },
   { file: 'phases/4-plan.md', literal: 'stays a chain of three even when each step is small',

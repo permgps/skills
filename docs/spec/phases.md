@@ -532,9 +532,15 @@ recorded as `tasks[].estimatedLines`, and the sum is stated to the user in one
 line at the end of the phase, with the trade the cut made.
 
 **The ceiling is about 3,000 changed lines**, the work one executor carries
-whole. The figure is borrowed: no run of ours has measured it. It is re-derived
-once our own executors' peak context has been measured against the lines they
-changed (`npm run metrics:cost`), and the revision is recorded here.
+whole. The figure was borrowed and has since been measured on two runs of ours
+(`npm run metrics:cost`, 2026-12-23): таски of 2,000 to 5,000 lines cost less
+per line than smaller ones, drew no more review defects per line, and none was
+handed off. The median таск changed 1.15 and 1.31 times its estimate, so an
+estimate at the ceiling still lands inside that band. An executor's peak context
+does not size a таск: one host setting compacted nearly every таск of 1,000
+lines or more, another none. The figures are in
+[`parity-verification.md`](../parity-verification.md) › *Volume-Sized Cut*, and
+a revision is recorded here.
 
 These numbers are a first guess, never a target: a plan cut to land inside a
 band has optimised for the band instead of for the person who asked.

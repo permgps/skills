@@ -14,6 +14,22 @@ number that claimed more than that would be claiming it falsely.
 
 ## Unreleased
 
+- **A finished run can be measured after its project moves on.**
+  `npm run metrics:cost` and `npm run metrics` refused any state whose evidence
+  no longer matched the files, which is every finished run in a project somebody
+  kept working in. Both now read it as a record and print how many cited files
+  have changed since. Gates still refuse it.
+- **The cost measurement reads the labels runs really wrote.** `task 05`,
+  `re-review task 05` and `repair DF-12` reach their таск, each checked against
+  the state, and five improvised role names are read through a fixed list.
+  `SKILL.md` now shows a whole label, `maestro:executor 03`. The volume estimate
+  gains a median per таск, a таск with an unreadable commit is left out and
+  named, and an executor's line says how often the host compacted it.
+- **The 3,000-line ceiling rests on our own runs.** It was borrowed. In the two
+  runs measured, таски of 2,000 to 5,000 lines cost less per line than smaller
+  ones, drew no more review defects per line, and none was handed off, so the
+  number stays and the plan no longer calls it borrowed. Four measured runs are
+  recorded in `docs/parity-verification.md`.
 - **An optional guard against a silent stop.** On Claude Code a turn that ends
   with the прогон open and no question asked left the dashboard saying work was
   under way. `tools/guard-stop.mts` is a `Stop` hook you may install yourself;

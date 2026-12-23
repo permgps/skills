@@ -61,10 +61,10 @@ it from `spec.md` and, in existing code, from `codebase.md`, then sum it. Each
 таск's share of the sum becomes its `estimatedLines` in step 7. Once the cut is
 settled, log INFO `plan` `volume` with `{ estimate, ceiling, tasks }`.
 
-**The ceiling is about 3,000 changed lines**, one executor's whole job, and it
-is borrowed: no прогон of ours has measured it yet. It is revised once our own
-executors' peak context has been measured against the lines they changed, and
-the revision is recorded where this figure stands.
+**The ceiling is about 3,000 changed lines**, one executor's whole job. It was
+borrowed, then measured on two прогоны of ours: таски of 2,000 to 5,000 lines
+cost less per line than smaller ones, drew no more review defects per line, and
+none was handed off. A revision is recorded where this figure stands.
 
 | Volume (changed lines, tests included) | Таски | Wave width |
 |---|---|---|
@@ -708,11 +708,11 @@ line each, with its reason — «prefactor declined: no existing check covers
 the user, and for whoever reads this plan after the прогон.
 
 **The volume estimate is stated in one line**, in every mode, with what the
-user is shown or asked to approve. It gives the estimate, the ceiling marked as
-borrowed, the count of таски, and the trade the cut made: fewer executors,
+user is shown or asked to approve. It gives the estimate, the ceiling,
+the count of таски, and the trade the cut made: fewer executors,
 reviews and landings, against more wall-clock per таск and less parallel width.
 In the прогон's language, for example: «объём ≈ 1 300 строк вместе с тестами,
-порог ≈ 3 000 (заимствованный) — один таск: меньше параллельности, одно
+порог ≈ 3 000 — один таск: меньше параллельности, одно
 ревью». Under it, one line each: a count above 12 with its reason, and every
 thin таск kept with its reason, as step 5 says. Log INFO `plan` `count above
 12` with `{ tasks, estimate, reason }` when the count is above 12.
