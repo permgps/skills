@@ -1,6 +1,6 @@
 // The roadmap's "no phase uses any of these commands, as checked by grep",
-// and the other half of the guard's promise: no bundle tells a прогон to
-// install it.
+// and the other half of both guards' promise: no bundle tells a прогон to
+// install one.
 //
 // The sweep runs the guard's own `classify()` rather than a regex, so a
 // command in the bundle is read exactly the way the guard would read it from
@@ -64,9 +64,9 @@ async function sweep(bundleDir: string): Promise<Finding[]> {
   } finally { await rm(cwd, { recursive: true, force: true }); }
 }
 
-const INSTALL_WORDS = ['guard-git', 'PreToolUse', 'settings.json'] as const;
+const INSTALL_WORDS = ['guard-git', 'guard-stop', 'PreToolUse', 'settings.json'] as const;
 
-/** Each bundle line that names the guard or the host setting that installs it. */
+/** Each bundle line that names a guard or the host setting that installs it. */
 async function installMentions(bundleDir: string): Promise<{ file: string; line: number; word: string }[]> {
   const found: { file: string; line: number; word: string }[] = [];
   for (const file of await markdownFiles(bundleDir)) {
@@ -110,16 +110,17 @@ test('no Scout bundle file writes a command the git guard would refuse', async (
   assert.deepEqual(await sweep('skills/scout'), []);
 });
 
-test('the install check finds a bundle line that names the guard or its host setting', async () => {
+test('the install check finds a bundle line that names a guard or its host setting', async () => {
   const dir = await fixtureBundle({
-    'phases/0-preflight.md': '# Preflight\n\nAdd a PreToolUse hook to the user settings.\n',
+    'phases/0-preflight.md': '# Preflight\n\nAdd a PreToolUse hook to the user settings.\nOffer tools/guard-stop.mts.\n',
   });
   try {
-    assert.deepEqual(await installMentions(dir), [{ file: path.join('phases', '0-preflight.md'), line: 3, word: 'PreToolUse' }]);
+    const file = path.join('phases', '0-preflight.md');
+    assert.deepEqual(await installMentions(dir), [{ file, line: 3, word: 'PreToolUse' }, { file, line: 4, word: 'guard-stop' }]);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('no bundle file names the guard, because a прогон never installs it: editing the user\'s settings is outside S5\'s boundary', async () => {
+test('no bundle file names either guard, because a прогон never installs it: editing the user\'s settings is outside S5\'s boundary', async () => {
   assert.deepEqual(await installMentions('skills/maestro'), []);
   assert.deepEqual(await installMentions('skills/scout'), []);
 });

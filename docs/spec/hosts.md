@@ -367,3 +367,25 @@ above and no probe or degrade marker. Preflight neither probes for it nor
 copies it into `.maestro/`; it runs from the installed skill directory, and
 only when the user has wired it. Installing it is described in
 [`docs/install.md`](../install.md#optional-a-guard-against-destructive-git).
+
+## Optional Stop Guard
+
+`tools/guard-stop.mts` is a `Stop` hook, also shipped for Claude Code only and
+on the same terms: no probe, no marker, no row in the table above, never copied
+into `.maestro/`, named by no bundle file, wired by the user alone. It raises
+one rule of `SKILL.md` › *Asking A Question*, that a turn which is not a
+question is not a stop.
+
+It blocks a stop only when the прогон is open, carries neither `awaiting` nor
+`interruptedAt`, nothing runs in the background, and the session's transcript
+shows a `sync.mts` call under the прогон's holder token that succeeded.
+**Every doubt is silence**: an unreadable payload, state or transcript lets the
+turn end, and so does a contract below 9, whose `awaiting` could not name every
+stop. It never exits 2, which this repository uses for unreadable input and
+which Claude Code reads from a `Stop` hook as a block.
+
+It is a help and not a safeguard. It asks once per stop, does not run on a user
+interrupt, and the host ends the turn after eight blocks in a row whatever the
+hook says. On every other host, and without the hook, the prose rule is the
+whole of it. Installing it, and what was verified, is in
+[`docs/install.md`](../install.md#optional-a-guard-against-a-silent-stop).

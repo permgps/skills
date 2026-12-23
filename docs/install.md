@@ -394,6 +394,75 @@ through the settings above. This record pipes the payload by hand, and
 `npm run check` proves only what the guard decides, through
 `scripts/validate/guard-git.test.ts`.
 
+## Optional: A Guard Against A Silent Stop
+
+A прогон ends its turn in two places: at a question to you, and at its end. If
+the agent announces the next step and then falls silent, the dashboard says work
+is under way and nothing is. On Claude Code you can have that caught: the bundle
+ships `tools/guard-stop.mts`, a `Stop` hook that sends the agent back to work,
+or to asking you properly.
+
+It blocks the stop only when all of these hold:
+- the project's `.maestro/state.js` holds a прогон that is open, with no
+  question waiting (`awaiting`) and no interruption (`interruptedAt`);
+- nothing runs in the background and no wakeup is scheduled;
+- this session drives the прогон: its own transcript shows a `sync.mts` call
+  under the прогон's holder token, and the call succeeded.
+
+In every other case it is silent, and so it is whenever it cannot read the
+payload, the state or the transcript. Another session open in the same project
+is left alone.
+
+Like the git guard, **nothing installs it for you, and a прогон never will.** For
+one project, add this to its `.claude/settings.json`; if a `hooks` block is
+already there, add the `Stop` key to it:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/maestro/tools/guard-stop.mts\"" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+For every project, use `~/.claude/settings.json` and the command
+`node ~/.claude/skills/maestro/tools/guard-stop.mts`. To remove the guard,
+delete the hook entry. `MAESTRO_GUARD_DEBUG=1` makes it log more; no log line
+carries the token or a word of the transcript.
+
+**It helps and guarantees nothing:**
+- it asks once per stop. When the agent stops again right after being asked, the
+  turn ends;
+- it does not run when you interrupt the turn yourself, or when the turn ends on
+  an API error;
+- a holder token passed through a shell variable is not recognised, and neither
+  is a прогон written under a state contract older than version 9. Both are left
+  alone;
+- Codex CLI, the Codex app, Gemini CLI and dsh get nothing equivalent. See
+  [`docs/spec/hosts.md`](spec/hosts.md#optional-stop-guard).
+
+**Verified 2026-12-23** with Claude Code 2.1.357, one headless session per row,
+in throwaway projects with the settings above and a copy of the bundle. The
+state file was written by hand and `.maestro/sync.mts` was a stub that prints
+one word, because the hook reads the call and its result, not what it did:
+
+| Session | Stops, in order |
+|---|---|
+| published under the token, then ended its turn | blocked `silent-stop`, and the agent went on; then silent `stop-hook-active` |
+| published, then left a background command running | silent `background-task`; when it finished, blocked `silent-stop`; then silent `stop-hook-active` |
+| published, with `awaiting` in the state | silent `awaiting` |
+| was refused permission for the publishing call | silent `not-driving` |
+| never published | silent `not-driving` |
+
+**Not verified:** a real прогон with the hook installed. `npm run check` proves
+only what the guard decides, through `scripts/validate/guard-stop.test.ts`.
+
 ## The First Run Asks Three Things
 
 A прогон starts only when you type `/maestro`. Claude Code does not start the
